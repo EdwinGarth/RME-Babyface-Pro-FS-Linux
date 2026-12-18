@@ -70,3 +70,11 @@ shifting after a gain change comes from
 [rme-control-cli](https://github.com/stistrup/rme-control-cli) by stistrup, and the idea
 of keeping the panel's own state and writing it back on connect from
 [bbmix](https://github.com/TukeCS/bbmix).
+
+## Licence
+
+Copyright (C) 2026 Edwin Garth.
+
+Free software under the [GNU General Public License, version 3 or later](LICENSE): do
+what you like with it, and pass it on with the same freedom. Anything arising from this
+is for anyone who needs it. It comes with no warranty.

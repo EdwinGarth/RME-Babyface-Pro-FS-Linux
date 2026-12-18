@@ -1,4 +1,12 @@
 #!/usr/bin/env python3
+# Copyright (C) 2026 Edwin Garth
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# This program is free software: you can redistribute it and/or modify it
+# under the terms of the GNU General Public License as published by the Free
+# Software Foundation, either version 3 of the License, or (at your option)
+# any later version.  It is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; see the LICENSE file for details.
 """Babyface Pro FS control panel and recorder.
 
 Serves a local web interface that:
