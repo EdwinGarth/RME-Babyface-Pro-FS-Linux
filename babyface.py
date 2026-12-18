@@ -22,6 +22,7 @@ import argparse
 import array
 import json
 import collections
+import fcntl
 import math
 import operator
 import os
@@ -41,6 +42,10 @@ from urllib.parse import unquote, urlparse
 APP = Path(__file__).resolve().parent
 STATE_FILE = APP / "state.json"
 BPS = {"S32_LE": 4, "S24_3LE": 3, "S16_LE": 2}
+# Audio is read from the device in 10 ms pieces (so listening can be prompt) and
+# handled for meters and recording in blocks of five pieces, i.e. 50 ms.
+PIECE_HZ = 100
+PIECES = 5
 STD_RATES = [44100, 48000, 88200, 96000, 176400, 192000]
 INPUTS = ["AN1", "AN2", "IN3", "IN4", "AS1", "AS2",
           "ADAT3", "ADAT4", "ADAT5", "ADAT6", "ADAT7", "ADAT8"]
@@ -166,22 +171,52 @@ def is_level(c):
     return c["type"] == "INTEGER" and c.get("max", 0) > 1000
 
 
+# A bug in the kernel driver (seen in 7.0; snd_bbfpro_vol_put): each mixer level
+# control keeps "cell number | value << 9" in one word but reads the cell number
+# back with a 10-bit mask, so the lowest bit of the last value written becomes
+# part of the cell number.  After an ODD value has been written to a routing
+# control, every later write to that control goes to cell+512, i.e. nowhere
+# useful, until the device is plugged in again.  The control still reads back
+# as if it had worked (with its lowest bit set).  Output levels ("Main-Out")
+# live at cells where that bit is set anyway, so they are unaffected apart from
+# always reading back odd.
+# So: only ever write even values to level controls (half of 1/32768th of full
+# scale is inaudible), and treat a routing control that reads odd as stuck.
+
+def is_route(c):
+    return is_level(c) and c["name"].endswith(" Playback Volume")
+
+
+def stuck(c):
+    """A routing control the driver bug has already broken: writes no longer
+    reach the device until it is unplugged and plugged back in."""
+    return is_route(c) and any(int(v) & 1 for v in c["values"])
+
+
+def safe(c, vals):
+    """The values as they may be written: level controls only get even ones."""
+    return [int(v) & ~1 for v in vals] if is_level(c) else list(vals)
+
+
 def same(c, want):
-    """Does the driver's remembered value match what we want?  (The driver
-    stores a written 0 as 1 on the level controls, so those count as equal.)"""
+    """Does the driver's remembered value match what we want?  (Level controls
+    can read back with the lowest bit set; see the note above.)"""
     have = c["values"]
     if len(have) != len(want):
         return False
     if is_level(c):
-        return [max(int(v), 1) for v in have] == [max(int(v), 1) for v in want]
+        return [int(v) | 1 for v in have] == [int(v) | 1 for v in want]
     return [int(v) for v in have] == [int(v) for v in want]
 
 
-def nudged(numid, want):
+def nudged(c, want):
     """Two writes that guarantee the value really reaches the device: the
     driver skips a write that equals its remembered value."""
+    if is_level(c):
+        v = int(want[0]) & ~1
+        return [(c["numid"], [v - 2 if v >= 2 else 2]), (c["numid"], [v])]
     v = int(want[0])
-    return [(numid, [v - 1 if v > 0 else 1]), (numid, [v])]
+    return [(c["numid"], [v - 1 if v > 0 else 1]), (c["numid"], [v])]
 
 
 def send_all(backend, dev, desired):
@@ -195,9 +230,11 @@ def send_all(backend, dev, desired):
         want = desired.get(ckey(c))
         if want is None or not c["rw"] or c["iface"] != "MIXER" or len(want) != len(c["values"]):
             continue
+        if stuck(c):
+            continue    # would not reach the device; see the driver note above
         n += 1
         if c["type"] == "INTEGER":
-            sets += nudged(c["numid"], want)
+            sets += nudged(c, want)
         else:
             sets.append((c["numid"], want))
     if sets:
@@ -288,10 +325,10 @@ class AlsaCapture:
         self.rate, self.nch, self.fmt = rate, nch, fmt
         self.xruns = 0
         self.log = []
-        self.need = (rate // 20) * nch * BPS[fmt]
+        self.need = (rate // PIECE_HZ) * nch * BPS[fmt]
         self.p = subprocess.Popen(
             ["arecord", "-q", "-D", f"hw:{card},0", "-t", "raw", "-f", fmt,
-             "-c", str(nch), "-r", str(rate), "--buffer-time=500000"],
+             "-c", str(nch), "-r", str(rate), "--buffer-time=500000", "--period-time=10000"],
             stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         threading.Thread(target=self._stderr, daemon=True).start()
 
@@ -335,6 +372,7 @@ class DemoBackend:
 
     def __init__(self):
         self.ctls = []
+        self.device = {}
 
         def add(name, typ, values, **kw):
             self.ctls.append({"numid": len(self.ctls) + 1, "iface": "MIXER", "name": name,
@@ -355,7 +393,7 @@ class DemoBackend:
         add("Line-IN3 Gain", "INTEGER", [0], min=0, max=18, step=1)
         add("Line-IN4 Gain", "INTEGER", [0], min=0, max=18, step=1)
         for o in OUTPUTS:
-            add(f"Main-Out {o}", "INTEGER", [0], min=0, max=65536, step=0)
+            add(f"Main-Out {o}", "INTEGER", [1], min=0, max=65536, step=0)
         for o in OUTPUTS:
             for i, inp in enumerate(INPUTS):
                 add(f"{'Mic' if i < 2 else 'Line'}-{inp}-{o} Playback Volume",
@@ -377,8 +415,24 @@ class DemoBackend:
         return json.loads(json.dumps(self.ctls))
 
     def set(self, dev, sets):
+        """Behaves like the real driver, bug included (see the note at stuck()):
+        self.device is what the simulated Babyface actually received."""
         for numid, vals in sets:
-            self.ctls[int(numid) - 1]["values"] = list(vals)
+            c = self.ctls[int(numid) - 1]
+            if not is_level(c):
+                c["values"] = list(vals)
+                continue
+            v, old = int(vals[0]), c["values"][0]
+            if v == old:
+                continue                       # the driver skips an unchanged value
+            if c["name"].startswith("Main-Out "):
+                self.device[c["name"]] = v
+                c["values"] = [v | 1]
+            elif old & 1:
+                c["values"] = [v | 1]          # misdirected: the device is not changed
+            else:
+                self.device[c["name"]] = v
+                c["values"] = [v]
 
     def gain(self, ch):
         return 10 ** ((next(c for c in self.ctls if c["name"] == f"Mic-AN{ch + 1} Gain")["values"][0] - 30) / 20)
@@ -387,7 +441,7 @@ class DemoBackend:
 class DemoCapture:
     def __init__(self, backend, rate, nch):
         self.b, self.rate, self.nch, self.xruns = backend, rate, nch, 0
-        self.chunk = rate // 20
+        self.chunk = rate // PIECE_HZ
         self.pos = 0
         self.next = time.monotonic()
         n = rate * 2
@@ -402,7 +456,7 @@ class DemoCapture:
             self.loops.append(buf)
 
     def read(self):
-        self.next += 0.05
+        self.next += 1 / PIECE_HZ
         d = self.next - time.monotonic()
         if d > 0:
             time.sleep(d)
@@ -462,6 +516,109 @@ class WavWriter:
         self.f.close()
 
 
+def player_cmd(rate):
+    """Command that plays raw 32-bit stereo from stdin on the computer's default
+    sound output (PipeWire or PulseAudio), whatever that is: Bluetooth included."""
+    if shutil.which("pacat"):
+        return ["pacat", "--playback", "--raw", "--format=s32le", f"--rate={rate}",
+                "--channels=2", "--latency-msec=30", "--client-name=Babyface panel",
+                "--stream-name=Microphone monitor"]
+    if shutil.which("pw-cat"):
+        return ["pw-cat", "--playback", "--raw", "--format", "s32", "--rate", str(rate),
+                "--channels", "2", "--latency", "30ms", "-"]
+    if shutil.which("aplay"):
+        return ["aplay", "-q", "-t", "raw", "-f", "S32_LE", "-r", str(rate), "-c", "2",
+                "--buffer-time=60000", "-"]
+    return None
+
+
+def default_output():
+    """Name of the computer's current default sound output, for display."""
+    try:
+        cur = subprocess.run(["pactl", "get-default-sink"], capture_output=True,
+                             text=True, timeout=3).stdout.strip()
+        sinks = json.loads(subprocess.run(["pactl", "--format=json", "list", "sinks"],
+                                          capture_output=True, text=True, timeout=3).stdout)
+        for k in sinks:
+            if k.get("name") == cur:
+                return {"name": k.get("description") or cur,
+                        "bluetooth": cur.startswith("bluez"),
+                        "babyface": "babyface" in cur.lower()}
+    except (OSError, ValueError, subprocess.SubprocessError):
+        pass
+    return None
+
+
+class Listener:
+    """Plays the recorded inputs on the computer's default sound output.
+
+    This is a convenience, not zero-latency monitoring: the sound arrives late
+    (noticeably so over Bluetooth).  It runs in its own thread, so a slow or
+    stalled output can never hold up capture or recording; audio for the
+    listener is dropped instead.
+
+    Nothing may be allowed to queue up on the way to the player, because a
+    backlog is never played off: it just becomes permanent extra delay.  (An
+    output that takes a moment to wake, as Bluetooth does, would otherwise
+    start several blocks behind and stay there.)  So the queue holds one block,
+    the pipe to the player is shrunk to its minimum, and a block that has
+    waited long enough to show we are a block behind is skipped to catch up.
+    """
+    STALE = 0.025   # seconds a block may wait before it is skipped
+
+    def __init__(self, rate):
+        cmd = player_cmd(rate)
+        if not cmd:
+            raise OSError("no audio player found (pacat, pw-cat or aplay)")
+        self.rate = rate
+        self.dead = False
+        self.q = queue.Queue(maxsize=1)
+        self.p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
+                                  stderr=subprocess.DEVNULL, bufsize=0)
+        try:
+            fcntl.fcntl(self.p.stdin.fileno(), fcntl.F_SETPIPE_SZ, 4096)
+        except (OSError, AttributeError):
+            pass
+        threading.Thread(target=self._run, daemon=True).start()
+
+    def _run(self):
+        try:
+            while True:
+                item = self.q.get()
+                if item is None:
+                    break
+                queued, data = item
+                if time.monotonic() - queued > self.STALE:
+                    continue
+                self.p.stdin.write(data)
+        except (OSError, ValueError):
+            pass
+        self.dead = True
+        try:
+            self.p.stdin.close()
+        except OSError:
+            pass
+
+    def feed(self, a, nch, chans):
+        ch = [c for c in chans if c < nch][:2] or [0]
+        out = array.array("i", bytes(8 * (len(a) // nch)))
+        out[0::2] = a[ch[0]::nch]       # first input in the left ear,
+        out[1::2] = a[ch[-1]::nch]      # second in the right (one input: both ears)
+        try:
+            self.q.put_nowait((time.monotonic(), out.tobytes()))
+        except queue.Full:
+            pass
+
+    def close(self):
+        while True:
+            try:
+                self.q.get_nowait()
+            except queue.Empty:
+                break
+        self.q.put(None)
+        self.p.terminate()
+
+
 class Take:
     def __init__(self, path, chans, rate):
         self.path, self.chans, self.rate = path, chans, rate
@@ -511,6 +668,8 @@ class Engine(threading.Thread):
         self.ring = collections.deque()
         self.corr = None
         self.sent = 0
+        self.listen = False     # never remembered between runs: it must be switched on deliberately
+        self.listener = None
 
     # -- notifications
     def bump(self, rev=False):
@@ -627,9 +786,20 @@ class Engine(threading.Thread):
                 continue
             self.rate, self.nch = rate, nch
             self.ring.clear()
-            failed, first = False, True
+            failed, first, pieces = False, True, []
             while not self.restart.is_set():
-                data = cap.read()
+                piece = cap.read()
+                if piece is not None:
+                    if self.listen or self.listener:
+                        pa = array.array("i")
+                        pa.frombytes(piece)
+                        self._listen(pa, nch, rate, cfg["channels"])
+                    pieces.append(piece)
+                    if len(pieces) < PIECES:
+                        continue
+                    data, pieces = b"".join(pieces), []
+                else:
+                    data = None
                 if data is None:
                     failed = True
                     break
@@ -661,6 +831,7 @@ class Engine(threading.Thread):
                     break
             err = cap.error() if failed else ""
             cap.close()
+            self.stop_listening()
             self._end_take(True)
             if failed:
                 if "busy" in err.lower():
@@ -670,6 +841,33 @@ class Engine(threading.Thread):
                 self.set_status("error", err)
                 self._commands(False)
                 time.sleep(2)
+
+    def _listen(self, a, nch, rate, chans):
+        if not self.listen:
+            if self.listener:
+                self.stop_listening()
+            return
+        if self.listener is None:
+            try:
+                self.listener = Listener(rate)
+            except OSError as e:
+                self.listen = False
+                self.error = f"Cannot play through the computer: {e}"
+                self.bump(rev=True)
+                return
+        if self.listener.dead:
+            self.stop_listening()
+            self.error = "The computer's sound output stopped accepting audio, so listening was switched off."
+            self.bump(rev=True)
+            return
+        self.listener.feed(a, nch, chans)
+
+    def stop_listening(self):
+        self.listen = False
+        if self.listener:
+            self.listener.close()
+            self.listener = None
+            self.bump(rev=True)
 
     @staticmethod
     def _correlation(a, nch, chans):
@@ -689,7 +887,7 @@ class Engine(threading.Thread):
     def fast(self):
         t = self.take
         return {
-            "s": self.status, "e": self.error, "rev": self.rev, "x": self.xruns, "c": self.corr,
+            "s": self.status, "e": self.error, "rev": self.rev, "x": self.xruns, "c": self.corr, "l": self.listen,
             "p": [round(p, 5) for p in self.peaks],
             "r": {"name": t.path.name, "t": t.frames / t.rate, "bytes": t.w.data,
                   "peak": round(t.peak, 5), "clips": t.clips,
@@ -804,8 +1002,10 @@ class Handler(BaseHTTPRequestHandler):
         dev = self.engine.dev
         ctls = self.backend.controls(dev) if dev else []
         Handler.ctls = ctls
-        desired, pending = self.store.d["desired"], 0
+        desired, pending, nstuck = self.store.d["desired"], 0, 0
         for c in ctls:
+            c["stuck"] = stuck(c)
+            nstuck += c["stuck"]
             want = desired.get(ckey(c))
             c["known"] = want is not None and len(want) == len(c["values"])
             if c["known"]:
@@ -813,7 +1013,7 @@ class Handler(BaseHTTPRequestHandler):
                     pending += 1
                 c["values"] = want
         return {"controls": ctls, "pending": pending, "remembered": len(desired),
-                "ui": self.store.d["ui"]}
+                "stuck": nstuck, "ui": self.store.d["ui"]}
 
     def full_state(self):
         e, s = self.engine, self.store
@@ -833,7 +1033,7 @@ class Handler(BaseHTTPRequestHandler):
             "rate": e.rate, "nch": e.nch, "chnames": channel_names(e.nch),
             "config": s.cfg, "outdir": str(outdir), "disk": disk, "discarded": ndisc,
             "takes": list_takes(outdir, s.d["meta"], e.take.path.name if e.take else None),
-            "presets": sorted(s.d["presets"]), "rev": e.rev, "autosent": e.sent,
+            "presets": sorted(s.d["presets"]), "rev": e.rev, "autosent": e.sent, "output": default_output(),
         }
 
     def events(self):
@@ -930,7 +1130,19 @@ class Handler(BaseHTTPRequestHandler):
             if any(n not in by_id for n, _ in sets):
                 Handler.ctls = self.backend.controls(e.dev)
                 by_id = {c["numid"]: c for c in Handler.ctls}
-            self.backend.set(e.dev, sets)
+            sets = [(n, safe(by_id[n], vals)) for n, vals in sets]
+            # Routes the driver bug has broken are remembered but not written.
+            live = [(n, vals) for n, vals in sets if not by_id[n].get("stuck")]
+            if b.get("force"):
+                # Send even where the driver believes nothing has changed (it
+                # skips a write equal to its remembered value, which after a
+                # replug or a disturbed output level need not be the truth).
+                wire = []
+                for n, vals in live:
+                    wire += nudged(by_id[n], vals) if by_id[n]["type"] == "INTEGER" else [(n, vals)]
+                self.backend.set(e.dev, wire)
+            else:
+                self.backend.set(e.dev, live)
             gain = False
             with s.lock:
                 for n, vals in sets:
@@ -944,10 +1156,20 @@ class Handler(BaseHTTPRequestHandler):
                 for c in Handler.ctls:
                     want = s.d["desired"].get(ckey(c))
                     if c["name"].startswith("Main-Out ") and want:
-                        fix += nudged(c["numid"], want)
+                        fix += nudged(c, want)
                 if fix:
                     self.backend.set(e.dev, fix)
             s.touch()
+            return {"ok": True}
+        if path == "/api/listen":
+            on = bool(b["on"])
+            if on and e.status != "running":
+                raise ValueError("the microphones aren't being listened to right now "
+                                 "(check the Babyface is connected and live meters are on)")
+            if on and not player_cmd(48000):
+                raise ValueError("no audio player found (pacat, pw-cat or aplay)")
+            e.listen = on
+            e.bump(rev=True)
             return {"ok": True}
         if path == "/api/sync":
             if not e.dev:
@@ -1077,6 +1299,7 @@ def main():
     except KeyboardInterrupt:
         pass
     finally:
+        engine.listen = False
         engine.cmds.put("stop")
         time.sleep(0.3)
         store.save()

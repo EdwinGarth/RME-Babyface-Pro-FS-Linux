@@ -129,10 +129,21 @@ input[type=range] { width: 100%; accent-color: var(--accent); margin: 0; }
 .seg button { background: var(--panel2); border: 0; border-right: 1px solid var(--line); padding: 6px 11px; cursor: pointer; font-size: 12.5px; }
 .seg button:last-child { border-right: 0; }
 .seg button.on { background: var(--accent); color: #1a1405; font-weight: 600; }
-.mixrow { display: grid; grid-template-columns: 66px 26px minmax(0, 1fr) 58px 84px; gap: 10px; align-items: center; padding: 5px 0; }
-.mixrow .n { font: 12.5px var(--mono); }
+.mixrow { display: grid; grid-template-columns: 108px 26px minmax(0, 1fr) 66px 118px; gap: 10px; align-items: center; padding: 5px 0; }
+.mixrow .n { font-size: 13px; cursor: help; }
 .mixrow .db { font: 12px var(--mono); text-align: right; color: var(--muted); }
 .mixrow .db.live { color: var(--text); }
+.mixcols { color: var(--muted); font-size: 11px; padding: 0 0 2px; }
+.pan { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--muted); }
+/* Left/right position is not an amount, so it gets no "filled" bar: a plain track with a centre mark. */
+input.pan-s { -webkit-appearance: none; appearance: none; background: transparent; height: 16px; cursor: pointer; }
+input.pan-s::-webkit-slider-runnable-track { height: 4px; border-radius: 2px;
+  background: linear-gradient(to right, #3a4150 0 calc(50% - 1px), #aab2c0 calc(50% - 1px) calc(50% + 1px), #3a4150 calc(50% + 1px)); }
+input.pan-s::-moz-range-track { height: 4px; border-radius: 2px;
+  background: linear-gradient(to right, #3a4150 0 calc(50% - 1px), #aab2c0 calc(50% - 1px) calc(50% + 1px), #3a4150 calc(50% + 1px)); }
+input.pan-s::-moz-range-progress { background: transparent; }
+input.pan-s::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 12px; margin-top: -4px; border-radius: 50%; background: var(--accent); border: 0; }
+input.pan-s::-moz-range-thumb { width: 12px; height: 12px; border-radius: 50%; background: var(--accent); border: 0; }
 .mixhead { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 14px 0 4px; }
 .row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 9px 0; border-top: 1px solid var(--line); }
 .row:first-child { border-top: 0; }
@@ -229,7 +240,10 @@ body.advanced .simp { display: none !important; }
           <span class="note">Each new recording also includes the moments just before you pressed Record (needs live meters on).</span></div>
         <label>Live meters</label>
         <div><button class="btn small" id="monitor"></button>
-          <span class="note" id="monnote"></span></div></div>
+          <span class="note" id="monnote"></span></div>
+        <label>Listen via computer</label>
+        <div><button class="btn small" id="listenadv">Off</button>
+          <span class="note" id="listennote"></span></div></div>
       </div>
     </section>
 
@@ -268,8 +282,13 @@ body.advanced .simp { display: none !important; }
       </div>
       <div class="tabpane on" id="t-mix">
         <div class="seg" id="outsel"></div>
-        <p class="note" style="margin:10px 0 0">What you hear on the selected output: each input (zero-latency
-          monitoring, mixed inside the Babyface) and each computer playback stream. 0 dB is unity.</p>
+        <p class="note" style="margin:10px 0 0">This page decides what comes out of each of the Babyface's own outputs. Pick an
+          output above. Each slider below is one thing that can be sent to it: a socket on the Babyface (heard with no
+          delay) or sound from the computer. A slider at the far left sends nothing, <b>M</b> silences that row, and the
+          small L–R control on the right only chooses the left or right side. Hover over any name for what it is.
+          <b>Nothing here changes what is recorded</b>: a microphone that is “not sent” is still on and still recording,
+          it just isn't being played out of that output.
+          If you record two microphones and listen back through the computer, you never need this page.</p>
         <div id="fbwarn"></div>
         <div id="mixrows"></div>
       </div>
@@ -322,7 +341,27 @@ let UI = { mutes: {}, outs: {} }, SYNC = { pending: 0, remembered: 0 }, corrS = 
 function saveUi() { clearTimeout(saveUi.t); saveUi.t = setTimeout(() => api("/api/ui", { ui: UI }), 300); }
 const OUTS = ["AN1","AN2","PH3","PH4","AS1","AS2","ADAT3","ADAT4","ADAT5","ADAT6","ADAT7","ADAT8"];
 const INS = ["AN1","AN2","IN3","IN4","AS1","AS2","ADAT3","ADAT4","ADAT5","ADAT6","ADAT7","ADAT8"];
-const PAIRNAMES = ["Main out 1/2", "Phones 3/4", "S/PDIF · ADAT 1/2", "ADAT 3/4", "ADAT 5/6", "ADAT 7/8"];
+const PAIRNAMES = ["Speaker outputs", "Headphones", "Optical out 1/2", "Optical out 3/4", "Optical out 5/6", "Optical out 7/8"];
+const PAIRTIPS = ["The two XLR outputs on the back of the Babyface, for loudspeakers (the driver calls them AN1/AN2)",
+  "The two headphone sockets on the side of the Babyface (PH3/PH4)",
+  "The optical (digital) output, channels 1 and 2 (AS1/AS2: S/PDIF, or the first pair of ADAT)",
+  "Optical output channels 3 and 4, for ADAT equipment (ADAT3/4)", "Optical output channels 5 and 6, for ADAT equipment (ADAT5/6)",
+  "Optical output channels 7 and 8, for ADAT equipment (ADAT7/8)"];
+/* The driver's own abbreviations mean nothing to most people, so the panel shows plain names and keeps
+   the abbreviation in the tooltip for anyone comparing with other tools. */
+const NICE = {
+  AN1: ["Mic 1", "Microphone socket 1 (XLR) on the back of the Babyface. The driver calls it AN1."],
+  AN2: ["Mic 2", "Microphone socket 2 (XLR) on the back of the Babyface. The driver calls it AN2."],
+  IN3: ["Instrument 3", "Jack socket 3 on the side of the Babyface, for a guitar, keyboard or other line-level gear. The driver calls it IN3."],
+  IN4: ["Instrument 4", "Jack socket 4 on the side of the Babyface, for a guitar, keyboard or other line-level gear. The driver calls it IN4."],
+  AS1: ["Optical in 1", "The optical (digital) input, channel 1. Only carries sound if other digital equipment is connected by optical cable. The driver calls it AS1 (ADAT/SPDIF 1)."],
+  AS2: ["Optical in 2", "The optical (digital) input, channel 2. Only carries sound if other digital equipment is connected by optical cable. The driver calls it AS2 (ADAT/SPDIF 2)."],
+};
+for (let i = 3; i <= 8; i++) NICE["ADAT" + i] = ["Optical in " + i, `The optical input, channel ${i}. Only exists with ADAT equipment connected by optical cable. The driver calls it ADAT${i}.`];
+const nice = n => (NICE[n] || [n])[0], niceTip = n => (NICE[n] || [n, n])[1];
+const pcName = k => `Computer ${2 * k + 1}/${2 * k + 2}`;
+const pcTip = k => (k === 0 ? "Sound played by programs on the computer when the Babyface is chosen as its sound output. Ordinary playback uses this pair."
+  : `Extra playback channels ${2 * k + 1} and ${2 * k + 2} from the computer. Silent unless a program is set up to use them.`) + ` The driver calls it PCM ${2 * k + 1}/${2 * k + 2}.`;
 
 function toast(msg, info) {
   const t = $("#toast"); t.textContent = msg; t.className = info ? "info" : ""; t.style.display = "block";
@@ -393,10 +432,10 @@ function health() {
   if (top < -35) return set("good", "Both mics are working — the sound is quiet", "Fine if this is a quiet moment. If this is as loud as it gets, turn the recording level up or press “Set the level for me”.");
   return set("good", "Both mics are working and the level is good", "Loud enough to be clear, with room to spare before it distorts.");
 }
-async function flushNow() {
+async function flushNow(force) {
   if (!pending.size) return;
   const sets = [...pending].map(([numid, values]) => ({ numid, values })); pending.clear();
-  await api("/api/control", { sets });
+  await api("/api/control", force ? { sets, force: true } : { sets });
 }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 function setBothGains(v) { v = Math.max(0, Math.min(65, Math.round(v))); setCtl("Mic-AN1 Gain", [v]); setCtl("Mic-AN2 Gain", [v]); C["Mic-AN1 Gain"].known = C["Mic-AN2 Gain"].known = true; return v; }
@@ -428,16 +467,17 @@ function buildSimple() {
   if (p1 && p2) {
     const pk = p1.known && p2.known, on = pk && p1.values[0] && p2.values[0];
     const setP = async v => {
-      if (v && !confirm("Switch microphone power on for both mics?\n\nRight for studio (condenser) microphones. Don't use it with ribbon microphones.")) return;
+      if (v && !confirm("Switch microphone power on for both mics?\n\nRight for studio (condenser) microphones. Leave it off for anything else plugged into those sockets, and never use it with ribbon microphones.")) return;
       if (!v && !(pk && (p1.values[0] || p2.values[0]))) {
-        if (!confirm("The panel can't tell whether power is on right now. To be certain it ends up off, it has to switch it on for an instant first.\n\nGo ahead?")) return;
+        if (!confirm("The panel can't tell whether power is on right now. To be certain it ends up off, it has to switch it on for an instant first.\n\n(If there is no orange light at the bottom of the Babyface's first two meters, power is already off and you can cancel.)\n\nGo ahead?")) return;
         setCtl(p1.name, [true]); setCtl(p2.name, [true]); await flushNow(); await sleep(400);
       }
       setCtl(p1.name, [v]); setCtl(p2.name, [v]); p1.known = p2.known = true; await flushNow(); buildSimple();
     };
     card("Microphone power", pk ? [on ? "On" : p1.values[0] || p2.values[0] ? "On for one mic only" : "Off", !!on] : ["Not sure", false],
       "Most studio microphones (condensers) only work when the Babyface sends them power, also called “phantom power” or “48V”. Stage-style dynamic mics don't need it. If a mic is silent, this is the first thing to check."
-        + (pk ? "" : " The panel can't read this from the device, so it shows “Not sure” until you choose here."),
+        + (pk ? " The Babyface shows it too: an orange light at the bottom of its first two meters."
+              : " The panel can't read this from the device, so it shows “Not sure” until you choose here. The Babyface itself can tell you, though: an orange light at the bottom of its first two meters means power is on."),
       el("div", { class: "acts" }, el("button", { class: "btn" + (on ? " on" : ""), onclick: () => setP(true) }, "Power on"),
         el("button", { class: "btn", onclick: () => setP(false) }, "Power off")));
   }
@@ -447,20 +487,46 @@ function buildSimple() {
   if (Object.values(names).every(n => C[n])) {
     const v = k => C[names[k]].values[0], hk = Object.values(names).every(n => C[n].known);
     const on = Math.max(v("ll"), v("lr"), v("rl"), v("rr")) > 1, wide = !(v("lr") > 1 || v("rl") > 1);
-    let lvl = on ? v2db(Math.max(v("ll"), v("rr"), v("lr"), v("rl")), C[names.ll]) : -6;
+    /* The route alone is not enough: the Babyface's own headphone volume has to be up as well, and the
+       panel cannot read it (changing a mic gain can also upset it until it is sent again).  So this card
+       owns that volume too, starts it quiet, and "On" sends route and volume in a way that always reaches
+       the device. */
+    const hL = C["Main-Out PH3"], hR = C["Main-Out PH4"], hasVol = !!(hL && hR);
+    const volKnown = hasVol && !!UI.outs[1];
+    let vol = volKnown ? Math.min(0, UI.outs[1].lvl) : -24;
+    const setVol = () => { if (!hasVol) return;
+      const o = UI.outs[1] = { dim: false, ...(UI.outs[1] || {}), lvl: vol, mute: false }; saveUi();
+      const x = db2v(Math.max(-60, vol - (o.dim ? 20 : 0)), hL);
+      setCtl(hL.name, [x]); setCtl(hR.name, [x]); hL.known = hR.known = true; };
+    const turnOn = async isWide => { apply(true, isWide); setVol(); await flushNow(true); buildSimple(); };
+    const lvl = 0;
     const apply = (isOn, isWide) => { const x = isOn ? db2v(lvl, C[names.ll]) : 0, y = isOn && !isWide ? x : 0;
       setCtl(names.ll, [x]); setCtl(names.rr, [x]); setCtl(names.lr, [y]); setCtl(names.rl, [y]);
       Object.values(names).forEach(n => C[n].known = true); delete UI.mutes["i0>1"]; delete UI.mutes["i1>1"]; saveUi(); };
-    const hs = el("input", { type: "range", min: -30, max: 6, step: 1, value: lvl });
-    hs.oninput = () => { lvl = +hs.value; apply(true, wide); }; hs.onchange = () => buildSimple();
-    card("Hear yourself in the headphones", hk ? [on ? "On" : "Off", on] : ["Not sure", false],
-      "Sends the microphones straight to the Babyface's headphone socket, with no delay, so you can hear what you're recording. Keep this off if you aren't wearing headphones.",
+    const hs = el("input", { type: "range", min: -50, max: 0, step: 1, value: vol });
+    hs.oninput = () => { vol = +hs.value; setVol(); }; hs.onchange = () => buildSimple();
+    const bt = S && S.output && S.output.bluetooth;
+    card("Listen through the Babyface headphone socket", hk ? [on ? "On" : "Off", on] : ["Not sure", false],
+      "Only for headphones plugged into the Babyface with a cable (it has a large and a small headphone socket on its side). You hear the microphones with no delay. It does nothing for Bluetooth headphones or the computer's speakers"
+        + (bt ? `, which is where your computer's sound is going right now (${S.output.name}): for those, use the next switch instead.` : ": for those, use the next switch instead.")
+        + " Keep this off if nothing is plugged in."
+        + (hasVol ? (on && !volKnown ? " The headphone volume hasn't been set from here yet, which can leave the headphones silent: press On again, or move the slider. It starts quiet." : " The slider is the Babyface's own headphone volume, the same one its big knob changes when OUT is set to Phones.") : ""),
       el("div", { class: "acts" },
-        el("button", { class: "btn" + (on ? " on" : ""), onclick: () => { apply(true, wide); buildSimple(); } }, "On"),
+        el("button", { class: "btn" + (on ? " on" : ""), onclick: () => turnOn(wide) }, "On"),
         el("button", { class: "btn", onclick: () => { apply(false, wide); buildSimple(); } }, "Off"),
-        on ? el("button", { class: "btn small", style: "margin-left:8px", onclick: () => { apply(true, !wide); buildSimple(); } },
+        on ? el("button", { class: "btn small", style: "margin-left:8px", onclick: () => turnOn(!wide) },
           wide ? "Now: Mic 1 left ear, Mic 2 right ear — change to both ears" : "Now: both mics in both ears — change to one per ear") : null),
-      on ? el("div", { class: "lvl" }, "Quieter", hs, "Louder", el("output", {}, "")) : null);
+      on && hasVol ? el("div", { class: "lvl" }, "Quieter", hs, "Louder", el("output", {}, volKnown ? vol + " dB" : "not set")) : null);
+  }
+
+  /* listen through the computer */
+  { const o = S && S.output, on = !!(F && F.l);
+    card("Listen through the computer or Bluetooth headphones", [on ? "On" : "Off", on],
+      "Plays the microphones through whatever the computer is using for sound" + (o ? ` (right now: ${o.name})` : "")
+        + ", so Bluetooth headphones work. The sound arrives late: about a quarter of a second over Bluetooth, and nothing on the computer can shorten that. Hearing your own voice or playing that late is disorienting and makes it hard to speak or keep time, so don't use this to hear yourself perform. It is good for hearing something else: another person, an instrument across the room, or where to put the mics. Headphones only: through loudspeakers the mics will pick themselves up and howl."
+        + (o && o.babyface ? " The computer's sound is going to the Babyface itself at the moment, so “Listen through the Babyface headphone socket” above does the same job without the delay." : ""),
+      el("div", { class: "acts" }, el("button", { class: "btn" + (on ? " on" : ""), onclick: () => setListen(true) }, "On"),
+        el("button", { class: "btn", onclick: () => setListen(false) }, "Off")));
   }
 
   /* very loud sources */
@@ -469,10 +535,18 @@ function buildSimple() {
     const dk = d1.known && d2.known, on = dk && d1.values[0] && d2.values[0];
     const setD = v => { setCtl(d1.name, [v]); setCtl(d2.name, [v]); d1.known = d2.known = true; buildSimple(); };
     card("Very loud sound?", dk ? [on ? "Reduced" : "Normal", !!on] : null,
-      "For drums, guitar amps or brass right next to the mic. If it still distorts with the recording level all the way down, switch this on (it's the “pad”) and set the level again.",
+      "For drums, guitar amps or brass right next to the mic. If it still distorts with the recording level all the way down, switch this on and set the level again. It's the “pad”: it turns the microphones down by 11 dB before they reach the Babyface's amplifier.",
       el("div", { class: "acts" }, el("button", { class: "btn" + (on ? " on" : ""), onclick: () => setD(true) }, "Reduce for loud sources"),
         el("button", { class: "btn", onclick: () => setD(false) }, "Normal")));
   }
+}
+let lastL = null;
+async function setListen(on) {
+  if (on) {
+    const o = S && S.output, where = o ? `“${o.name}”` : "the computer's sound output";
+    if (!confirm(`Play the microphones through ${where}?\n\nOnly do this with headphones or earbuds. Through loudspeakers the microphones will pick themselves up and howl.`)) return;
+  }
+  await api("/api/listen", { on });
 }
 let autoRun = 0;
 async function autoLevel() {
@@ -577,6 +651,10 @@ function renderFast() {
       cb.classList.toggle("bad", corrS < -0.1); $("#corrval").textContent = (corrS >= 0 ? "+" : "−") + Math.abs(corrS).toFixed(2); }
   }
   health();
+  if (F.l !== lastL) {
+    lastL = F.l; const lb = $("#listenadv"); lb.textContent = F.l ? "On" : "Off"; lb.classList.toggle("on", !!F.l);
+    if (!$("#auto").classList.contains("show")) buildSimple();
+  }
   $("#xruns").textContent = F.x; $("#xr").style.color = F.x ? "var(--rec)" : "";
   const bn = $("#banner");
   bn.textContent = F.e || ""; bn.classList.toggle("show", !!F.e);
@@ -599,6 +677,7 @@ async function loadState() {
   $("#disk").textContent = s.disk ? fmtSize(s.disk.free) + " free" : "";
   if (document.activeElement !== $("#outdir")) $("#outdir").value = s.outdir;
   if (document.activeElement !== $("#prefix")) $("#prefix").value = s.config.prefix;
+  $("#listennote").textContent = "Plays the recorded inputs on " + (s.output ? s.output.name : "the computer's sound output") + ", with a delay. Headphones only.";
   $("#preroll").value = String(s.config.preroll || 0);
   $("#autosend").textContent = s.config.autosend ? "On" : "Off";
   $("#autosend").classList.toggle("on", !!s.config.autosend);
@@ -609,9 +688,9 @@ async function loadState() {
     : "Inputs are only opened while recording, leaving the device free for other programs.";
   const names = s.chnames.length ? s.chnames : INS;
   const cw = $("#chans"); cw.replaceChildren();
-  names.forEach((n, i) => cw.append(el("button", { class: "chip" + (s.config.channels.includes(i) ? " on" : ""),
+  names.forEach((n, i) => cw.append(el("button", { title: niceTip(n), class: "chip" + (s.config.channels.includes(i) ? " on" : ""),
     onclick: () => { const set = new Set(S.config.channels); set.has(i) ? set.delete(i) : set.add(i);
-      api("/api/config", { channels: [...set] }); } }, n)));
+      api("/api/config", { channels: [...set] }); } }, nice(n))));
   const sig = s.config.channels.join() + "|" + names.join() + MODE;
   if (sig !== bigSig) { bigSig = sig; buildBigMeters(names); }
   if (names.join() !== stripSig || firstDev) { stripSig = names.join(); await loadControls(true); }
@@ -697,15 +776,18 @@ async function loadControls(force) {
   loadControls.sig = sig;
   C = {}; for (const c of r.controls) if (c.iface === "MIXER") C[c.name] = c;
   UI = Object.assign({ mutes: {}, outs: {} }, r.ui);
-  SYNC = { pending: r.pending, remembered: r.remembered };
+  SYNC = { pending: r.pending, remembered: r.remembered, stuck: r.stuck || 0 };
   buildStrips(); buildMix(); buildMatrix(); buildOut(); buildClock(); renderSync();
   if (!$("#auto").classList.contains("show")) buildSimple();
 }
 setInterval(() => { if (S && S.device && !document.hidden) loadControls(false); }, 5000);
 
 function renderSync() {
-  const w = $("#sync"), show = !!(S && S.device && SYNC.pending > 0);
+  const w = $("#sync"), show = !!(S && S.device && (SYNC.pending > 0 || SYNC.stuck > 0));
   w.classList.toggle("show", show); if (!show) return;
+  if (SYNC.stuck > 0) return w.replaceChildren(el("span", { style: "flex:1;min-width:260px" },
+    el("b", {}, "Unplug the Babyface's USB cable and plug it back in. "),
+    `${SYNC.stuck} of its internal routes (such as microphone to headphones) are jammed by a bug in the Linux driver: changes to them are not reaching the device, even though they look as if they do. Replugging clears it, and the panel now avoids setting it off. Afterwards, turn the recording level and headphone volume down before pressing “Send my settings”, because this time they really will arrive.`));
   w.replaceChildren(
     el("span", { style: "flex:1;min-width:260px" }, `${SYNC.pending} of the settings you made here have not been sent to the Babyface since it was connected, so the device may not match what the panel shows.`),
     el("button", { class: "btn", onclick: async () => {
@@ -715,7 +797,7 @@ function renderSync() {
 function toggleBtn(name, label, opts = {}) {
   const c = C[name]; if (!c) return null;
   const b = el("button", { class: "btn" + (c.values[0] ? " on" + (opts.red ? " red" : "") : "") + (c.known ? "" : " unk"),
-    title: c.known ? name : name + " — never set from this panel, real state unknown" }, label);
+    title: (c.known ? name : name + " — never set from this panel, real state unknown") + (opts.hint ? " — " + opts.hint : "") }, label);
   b.onclick = () => {
     const nv = !C[name].values[0];
     if (nv && opts.confirm && !confirm(opts.confirm)) return;
@@ -743,8 +825,8 @@ function buildStrips() {
     const tg = el("div", { class: "toggles" });
     if (mic) {
       const a = toggleBtn(`Mic-${n} 48V`, "48V", { red: true,
-        confirm: `Turn on 48 V phantom power for ${n}?\n\nOnly do this with a microphone that needs it connected.` });
-      const p = toggleBtn(`Mic-${n} PAD`, "PAD");
+        confirm: `Turn on 48 V phantom power for ${nice(n)}?\n\nOnly do this with a microphone that needs it connected.` });
+      const p = toggleBtn(`Mic-${n} PAD`, "PAD", { hint: "lowers the input by 11 dB for very loud sources or line-level signals" });
       if (a) tg.append(a); if (p) tg.append(p);
     } else {
       const s = C[`Line-${n} Sens.`];
@@ -755,14 +837,14 @@ function buildStrips() {
       });
     }
     w.append(el("div", { class: "strip" },
-      el("h3", {}, n, el("small", {}, mic ? "Mic / XLR" : "Line / Inst")),
+      el("h3", { title: niceTip(n) }, nice(n), el("small", {}, mic ? "XLR socket, back" : "jack socket, side")),
       el("div", { class: "body" }, meter("strip", i, true, mval).root, side), tg));
   }
   if (names.length > 4) {
     const d = el("div", { class: "digi" });
     for (let i = 4; i < names.length; i++)
-      d.append(el("div", { class: "m" }, meter("strip", i, true).root, names[i].replace("ADAT", "A")));
-    w.append(el("div", { class: "strip" }, el("h3", {}, "Digital"), el("div", { class: "body", style: "height:auto;flex:1;min-height:150px" }, d)));
+      d.append(el("div", { class: "m" }, meter("strip", i, true).root, el("span", { title: niceTip(names[i]) }, nice(names[i]).replace("Optical in ", ""))));
+    w.append(el("div", { class: "strip" }, el("h3", { title: "The optical (digital) input, channels 1 to 8. Silent unless other digital equipment is connected by optical cable." }, "Optical in", el("small", {}, "digital")), el("div", { class: "body", style: "height:auto;flex:1;min-height:150px" }, d)));
   }
 }
 
@@ -770,11 +852,11 @@ function buildStrips() {
 const unity = c => (c.max || 65536) / 2;
 const v2db = (v, c) => v <= 1 ? -60 : Math.max(-60, Math.min(6, 20 * Math.log10(v / unity(c))));
 const db2v = (d, c) => d <= -60 ? 0 : Math.min(c.max || 65536, Math.round(unity(c) * Math.pow(10, d / 20)));
-function fader(dbv, oninput, known = true) {
-  const lab = el("div", { class: "db" + (dbv > -60 ? " live" : "") }, !known ? "?" : dbv <= -60 ? "off" : dbv.toFixed(1) + " dB");
+function fader(dbv, oninput, known = true, off = "off") {
+  const lab = el("div", { class: "db" + (dbv > -60 ? " live" : "") }, !known ? "?" : dbv <= -60 ? off : dbv.toFixed(1) + " dB");
   if (!known) lab.title = "Never set from this panel — the real level is unknown";
   const sl = el("input", { type: "range", min: -60, max: 6, step: 0.5, value: dbv });
-  sl.oninput = () => { const d = +sl.value; lab.textContent = d <= -60 ? "off" : d.toFixed(1) + " dB";
+  sl.oninput = () => { const d = +sl.value; lab.textContent = d <= -60 ? off : d.toFixed(1) + " dB";
     lab.classList.toggle("live", d > -60); oninput(d); };
   sl.ondblclick = () => { sl.value = 0; sl.oninput(); };
   sl.title = "Double-click for 0 dB";
@@ -797,18 +879,19 @@ function feedbackWarning() {
     const c = C[`Mic-${n}-${o} Playback Volume`]; return c && c.values[0] > 1; }));
   const w = $("#fbwarn"); w.replaceChildren();
   if (open.length) w.append(el("div", { class: "warn" },
-    `Microphone ${open.join(" and ")} is being sent to Main out 1/2. If loudspeakers are connected there and turned up, this can feed back.`));
+    `${open.map(nice).join(" and ")} ${open.length > 1 ? "are" : "is"} being sent to the speaker outputs. If loudspeakers are connected there and turned up, this can feed back.`));
 }
 function buildMix() {
   const sel = $("#outsel"); sel.replaceChildren();
   PAIRNAMES.forEach((n, k) => {
     if (!C[`PCM-${OUTS[2 * k]}-${OUTS[2 * k]} Playback Volume`]) return;
-    sel.append(el("button", { class: k === outPair ? "on" : "", onclick: () => { outPair = k; buildMix(); } }, n));
+    sel.append(el("button", { class: k === outPair ? "on" : "", title: PAIRTIPS[k], onclick: () => { outPair = k; buildMix(); } }, n));
   });
   const w = $("#mixrows"); w.replaceChildren(); feedbackWarning();
   const oL = OUTS[2 * outPair], oR = OUTS[2 * outPair + 1];
   if (!sel.children.length) { w.append(el("p", { class: "note" }, S && S.device ? "This device exposes no routing mixer." : "Connect the Babyface to see its mixer.")); return; }
-  w.append(el("div", { class: "mixhead" }, "Inputs → " + PAIRNAMES[outPair]));
+  w.append(el("div", { class: "mixhead" }, "Babyface sockets → " + PAIRNAMES[outPair]));
+  w.append(el("div", { class: "mixrow mixcols" }, el("div"), el("div"), el("div", {}, "How much is sent to this output"), el("div"), el("div", { style: "text-align:center" }, "Left or right side")));
   INS.forEach((inp, i) => {
     const pfx = i < 2 ? "Mic" : "Line", key = `i${i}>${outPair}`;
     const nL = `${pfx}-${inp}-${oL} Playback Volume`, nR = `${pfx}-${inp}-${oR} Playback Volume`;
@@ -822,13 +905,16 @@ function buildMix() {
         setCtl(nL, [Math.round(v * Math.min(1, 1 - pan))]); setCtl(nR, [Math.round(v * Math.min(1, 1 + pan))]); }
       feedbackWarning(); buildMatrix();
     };
-    const [sl, lab] = fader(lvl, d => { lvl = d; send(); }, cL.known || !!m);
-    const ps = el("input", { type: "range", min: -1, max: 1, step: 0.05, value: pan, title: "Pan — double-click to centre" });
+    const [sl, lab] = fader(lvl, d => { lvl = d; send(); }, cL.known || !!m, "not sent");
+    const ps = el("input", { type: "range", class: "pan-s", min: -1, max: 1, step: 0.05, value: pan,
+      title: "Which ear or speaker this goes to on this output: left, right or in between. It is a position, not an amount. Double-click for the middle." });
     ps.oninput = () => { pan = +ps.value; send(); };
     ps.ondblclick = () => { ps.value = 0; pan = 0; send(); };
-    w.append(el("div", { class: "mixrow" }, el("div", { class: "n" }, inp), muteBtn(key, () => ({ lvl, pan }), send), sl, lab, ps));
+    const pw = el("div", { class: "pan", style: lvl <= -60 ? "opacity:.4" : "" }, "L", ps, "R");
+    sl.addEventListener("input", () => pw.style.opacity = +sl.value <= -60 ? .4 : 1);
+    w.append(el("div", { class: "mixrow" }, el("div", { class: "n", title: niceTip(inp) }, nice(inp)), muteBtn(key, () => ({ lvl, pan }), send), sl, lab, pw));
   });
-  w.append(el("div", { class: "mixhead" }, "Computer playback → " + PAIRNAMES[outPair]));
+  w.append(el("div", { class: "mixhead" }, "Sound from the computer → " + PAIRNAMES[outPair]));
   PAIRNAMES.forEach((n, k) => {
     const nL = `PCM-${OUTS[2 * k]}-${oL} Playback Volume`, nR = `PCM-${OUTS[2 * k + 1]}-${oR} Playback Volume`;
     const cL = C[nL], cR = C[nR]; if (!cL || !cR) return;
@@ -839,8 +925,8 @@ function buildMix() {
       const v = UI.mutes[key] ? 0 : db2v(lvl, cL);
       setCtl(nL, [v]); setCtl(nR, [v]); buildMatrix();
     };
-    const [sl, lab] = fader(lvl, d => { lvl = d; send(); }, cL.known || !!m);
-    w.append(el("div", { class: "mixrow" }, el("div", { class: "n", title: n }, `PCM ${2 * k + 1}/${2 * k + 2}`),
+    const [sl, lab] = fader(lvl, d => { lvl = d; send(); }, cL.known || !!m, "not sent");
+    w.append(el("div", { class: "mixrow" }, el("div", { class: "n", title: pcTip(k) }, pcName(k)),
       muteBtn(key, () => ({ lvl }), send), sl, lab, el("div", { class: "note" }, k === outPair ? "this output" : "")));
   });
 }
@@ -849,7 +935,7 @@ function buildMatrix() {
   const cols = PAIRNAMES.map((n, k) => k).filter(k => C[`PCM-${OUTS[2 * k]}-${OUTS[2 * k]} Playback Volume`]);
   if (!cols.length) { w.append(el("p", { class: "note" }, "Connect the Babyface to see its routing.")); return; }
   const t = el("table", { class: "matrix" });
-  t.append(el("tr", {}, el("th", {}, ""), ...cols.map(k => el("th", {}, ["Main", "Phones", "AS 1/2", "ADAT 3/4", "ADAT 5/6", "ADAT 7/8"][k]))));
+  t.append(el("tr", {}, el("th", {}, ""), ...cols.map(k => el("th", { title: PAIRTIPS[k] }, ["Speakers", "Headphones", "Optical 1/2", "Optical 3/4", "Optical 5/6", "Optical 7/8"][k]))));
   const cell = (key, names, k) => {
     const cs = names.map(n => C[n]).filter(Boolean), v = Math.max(0, ...cs.map(c => c.values[0])), m = UI.mutes[key];
     const live = v > 1, known = cs.every(c => c.known);
@@ -860,12 +946,12 @@ function buildMatrix() {
   INS.forEach((inp, i) => {
     const pfx = i < 2 ? "Mic" : "Line";
     if (!C[`${pfx}-${inp}-AN1 Playback Volume`]) return;
-    t.append(el("tr", {}, el("td", {}, inp), ...cols.map(k => cell(`i${i}>${k}`,
+    t.append(el("tr", {}, el("td", { title: niceTip(inp) }, nice(inp)), ...cols.map(k => cell(`i${i}>${k}`,
       [`${pfx}-${inp}-${OUTS[2 * k]} Playback Volume`, `${pfx}-${inp}-${OUTS[2 * k + 1]} Playback Volume`], k))));
   });
   PAIRNAMES.forEach((n, j) => {
     if (!C[`PCM-${OUTS[2 * j]}-AN1 Playback Volume`]) return;
-    t.append(el("tr", {}, el("td", {}, `PCM ${2 * j + 1}/${2 * j + 2}`), ...cols.map(k => cell(`p${j}>${k}`,
+    t.append(el("tr", {}, el("td", { title: pcTip(j) }, pcName(j)), ...cols.map(k => cell(`p${j}>${k}`,
       [`PCM-${OUTS[2 * j]}-${OUTS[2 * k]} Playback Volume`, `PCM-${OUTS[2 * j + 1]}-${OUTS[2 * k + 1]} Playback Volume`], k))));
   });
   w.append(t);
@@ -884,7 +970,7 @@ function buildOut() {
     const btn = (prop, text, title) => { const b = el("button", { class: "btn small" + (o[prop] ? " on" + (prop === "mute" ? " red" : "") : ""), title }, text);
       b.onclick = () => { o[prop] = !o[prop]; b.className = "btn small" + (o[prop] ? " on" + (prop === "mute" ? " red" : "") : ""); b.blur(); apply(); };
       return b; };
-    w.append(el("div", { class: "mixrow", style: "grid-template-columns:140px minmax(0,1fr) 58px auto auto" }, el("div", { class: "n" }, n), sl, lab,
+    w.append(el("div", { class: "mixrow", style: "grid-template-columns:140px minmax(0,1fr) 58px auto auto" }, el("div", { class: "n", title: PAIRTIPS[k] }, n), sl, lab,
       btn("dim", "Dim", "Lower this output by 20 dB"), btn("mute", "Mute", "Silence this output")));
   });
   w.append(el("p", { class: "note" }, w.children.length
@@ -940,6 +1026,7 @@ $("#rate").onchange = e => api("/api/config", { rate: +e.target.value });
 $("#outdir").onchange = async e => { if (!await api("/api/config", { outdir: e.target.value })) e.target.value = S.outdir; };
 $("#prefix").onchange = e => api("/api/config", { prefix: e.target.value });
 $("#monitor").onclick = () => api("/api/config", { monitor: !S.config.monitor });
+$("#listenadv").onclick = e => { e.currentTarget.blur(); setListen(!(F && F.l)); };
 $("#psave").onclick = async () => {
   const name = $("#pname").value.trim(); if (!name) return toast("Give the setup a name first.");
   if (S.presets.includes(name) && !confirm(`Replace the existing setup “${name}”?`)) return;

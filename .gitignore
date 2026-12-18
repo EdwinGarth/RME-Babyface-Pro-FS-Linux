@@ -4,3 +4,5 @@ state-demo.json
 demo-recordings/
 __pycache__/
 .claude/
+manual.pdf
+*.pdf

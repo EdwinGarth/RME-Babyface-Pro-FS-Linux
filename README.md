@@ -18,6 +18,13 @@ Not affiliated with or endorsed by RME. *Babyface* and *TotalMix* are trademarks
   to the same, sensible level.
 - One slider for both mics, microphone power on/off, hear-yourself-in-headphones, and a
   switch for very loud sources.
+- "Listen through the Babyface headphone socket" sends the mics to the Babyface's own headphone sockets
+  with no delay, and sets the Babyface's headphone volume, which otherwise may be at zero.
+- "Listen through the computer or Bluetooth headphones": plays the mics on whatever the computer uses for sound,
+  Bluetooth headphones included. It arrives late (about a quarter of a second over
+  Bluetooth, which is the headphones' own delay), and hearing your own voice that late is
+  disorienting, so it is for listening to someone or something else, not for hearing
+  yourself perform. Headphones only.
 - "All controls" switches to the full panel described below.
 
 **Recorder**
@@ -48,11 +55,43 @@ control that has never been set from the panel, whose real state is therefore un
 After reconnecting, the panel offers to send your settings again, and can do so
 automatically (Setups tab).
 
+## On the Babyface itself
+
+The unit can tell you two things the panel cannot read, and do a few jobs without it
+(from RME's manual; in Class Compliant mode):
+
+- **Is phantom power on?** An orange light at the bottom of meters 1 and 2 says so.
+  To switch it at the unit: IN until inputs 1/2 are chosen, SELECT for left, right or
+  both, then SET.
+- **Gain:** IN, SELECT, then turn the wheel. The meters show the setting and overloads.
+- **Hear the mics in wired headphones:** OUT until Phones is chosen, IN for inputs 1/2,
+  press MIX, then turn the wheel.
+
+## A driver bug the panel works around
+
+On some kernels (seen on 7.0) the driver's mixer level controls have a fault: once an
+odd-numbered value has been written to a routing control (for example microphone to
+headphones), every later change to that control is sent to the wrong place on the device
+and has no effect, while the control still reads back as if it had worked. It stays that
+way until the Babyface is unplugged and plugged in again. Other mixer tools can trigger
+it too. In `snd_bbfpro_vol_put` the value is stored shifted by 9 bits but the cell number
+is read back with a 10-bit mask.
+
+The panel only ever writes even values, which avoids the fault (the difference is far
+below audibility), and it tells you when it finds routes that are already jammed. Output
+levels and gains are not affected.
+
 ## Requirements and limits
 
 - A recent Linux kernel. Older kernels lack the gain and output-level controls but still
   get phantom power, pad, routing and recording.
-- The Babyface in its normal USB mode, using the kernel's built-in `snd-usb-audio` driver.
+- The Babyface in **Class Compliant mode**, using the kernel's built-in `snd-usb-audio`
+  driver. In this mode the unit spells "CC" on its meters when it powers up, and `lsusb`
+  lists it as `2a39:3fb0 ... (Class Compliant Mode)`. If yours shows nothing at power-up
+  it is in PC mode, which Linux does not support out of the box: hold SELECT and DIM
+  while plugging in the USB cable to switch (RME manual, chapter 34).
+- Changes made with the Babyface's own knob and buttons are not seen by the panel, for
+  the same reason it cannot read settings back.
 - While live meters are on, the panel holds the inputs open, so other programs cannot
   record from the device at the same time. Turn live meters off to release it.
 - Not available through this driver: the hardware EQ and low cut, reverb/echo, phase
