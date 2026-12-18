@@ -1,0 +1,965 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Babyface</title>
+<style>
+:root {
+  --bg: #121418; --panel: #1b1e24; --panel2: #22262e; --line: #2c313b;
+  --text: #e8e5de; --muted: #8d93a0; --accent: #e9b44c; --rec: #e5484d;
+  --ok: #4cc38a; --warn: #e9b44c; --radius: 10px;
+  --mono: ui-monospace, "JetBrains Mono", "DejaVu Sans Mono", Menlo, monospace;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--text);
+  font: 14px/1.45 system-ui, "Inter", "Segoe UI", sans-serif; }
+button, input, select { font: inherit; color: inherit; }
+header { display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+  padding: 12px 20px; border-bottom: 1px solid var(--line); background: var(--panel); }
+header h1 { font-size: 15px; font-weight: 650; letter-spacing: .02em; margin: 0 6px 0 0; }
+.pill { display: inline-flex; align-items: center; gap: 7px; padding: 4px 11px;
+  border: 1px solid var(--line); border-radius: 99px; font-size: 12.5px; color: var(--muted); }
+.pill b { color: var(--text); font-weight: 550; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+.dot.ok { background: var(--ok); } .dot.bad { background: var(--rec); } .dot.warn { background: var(--warn); }
+.spacer { flex: 1; }
+select, input[type=text] { background: var(--panel2); border: 1px solid var(--line);
+  border-radius: 7px; padding: 5px 9px; min-width: 0; }
+select:focus, input:focus, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+#banner { display: none; margin: 14px 20px 0; padding: 10px 14px; border-radius: var(--radius);
+  background: #3a1d1f; border: 1px solid #6b2a2e; color: #ffd9d9; }
+#banner.show { display: block; }
+main { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 16px;
+  padding: 16px 20px 40px; max-width: 1500px; margin: 0 auto; }
+@media (max-width: 1050px) { main { grid-template-columns: minmax(0, 1fr); } }
+.col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+section { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 18px; }
+section > h2 { margin: 0 0 12px; font-size: 12px; font-weight: 600; letter-spacing: .09em;
+  text-transform: uppercase; color: var(--muted); display: flex; align-items: center; gap: 10px; }
+.note { color: var(--muted); font-size: 12.5px; }
+.btn { background: var(--panel2); border: 1px solid var(--line); border-radius: 8px;
+  padding: 7px 13px; cursor: pointer; white-space: nowrap; }
+.btn:hover:not(:disabled) { border-color: #4a5160; background: #2a2f39; }
+.btn:disabled { opacity: .4; cursor: default; }
+.btn.small { padding: 3px 9px; font-size: 12.5px; }
+.btn.on { background: var(--accent); border-color: var(--accent); color: #1a1405; font-weight: 600; }
+.btn.on.red { background: var(--rec); border-color: var(--rec); color: #fff; }
+kbd { font: 11px var(--mono); padding: 1px 5px; border: 1px solid #555c6b; border-bottom-width: 2px;
+  border-radius: 4px; color: var(--muted); margin-left: 6px; }
+
+/* recorder */
+#recorder.live { border-color: var(--rec); box-shadow: 0 0 0 1px var(--rec) inset; }
+.rec-top { display: flex; align-items: flex-end; gap: 18px; flex-wrap: wrap; }
+#timer { font: 600 64px/1 var(--mono); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+#timer small { font-size: 30px; color: var(--muted); }
+#recstate { font-size: 12px; letter-spacing: .12em; font-weight: 700; color: var(--muted);
+  display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.live #recstate { color: var(--rec); }
+.live #recstate .dot { background: var(--rec); animation: blink 1.1s steps(2) infinite; }
+@keyframes blink { 50% { opacity: .25; } }
+#recinfo { font: 12.5px var(--mono); color: var(--muted); margin-top: 8px; min-height: 18px; overflow-wrap: anywhere; }
+.rec-btns { display: flex; gap: 10px; margin: 16px 0 4px; flex-wrap: wrap; }
+.rec-btns .btn { padding: 11px 18px; font-weight: 600; }
+#b-rec { background: var(--rec); border-color: var(--rec); color: #fff; }
+#b-rec:hover:not(:disabled) { background: #f05a5f; border-color: #f05a5f; }
+.bigmeters { margin-top: 14px; display: grid; grid-template-columns: 46px 1fr 62px; gap: 7px 10px; align-items: center; }
+.bigmeters .lbl { font: 600 12.5px var(--mono); color: var(--muted); }
+.bigmeters .val { font: 12.5px var(--mono); text-align: right; cursor: pointer; }
+.val.clip, .mval.clip { color: #fff; background: var(--rec); border-radius: 4px; padding: 0 4px; }
+.scale { grid-column: 2; position: relative; height: 14px; font: 10.5px var(--mono); color: var(--muted); }
+.scale span { position: absolute; transform: translateX(-50%); }
+.meter { position: relative; overflow: hidden; border-radius: 3px; background-color: #0c0d10; }
+.meter.h { height: 16px; background-image: linear-gradient(to right, #2f9e6d 0%, #4cc38a 70%, #e9b44c 80%, #e9b44c 95%, #e5484d 95%); }
+.meter.v { width: 12px; height: 100%; background-image: linear-gradient(to top, #2f9e6d 0%, #4cc38a 70%, #e9b44c 80%, #e9b44c 95%, #e5484d 95%); }
+.meter .cover { position: absolute; background: #0c0d10; }
+.meter.h .cover { top: 0; bottom: 0; right: 0; width: 100%; }
+.meter.v .cover { left: 0; right: 0; top: 0; height: 100%; }
+.meter .hold { position: absolute; background: #fff; opacity: .85; }
+.meter.h .hold { top: 0; bottom: 0; width: 2px; left: 0; }
+.meter.v .hold { left: 0; right: 0; height: 2px; bottom: 0; }
+.settings { display: grid; grid-template-columns: auto 1fr; gap: 9px 12px; align-items: center; margin-top: 16px;
+  padding-top: 14px; border-top: 1px solid var(--line); }
+.settings label { color: var(--muted); font-size: 12.5px; }
+.settings input[type=text] { width: 100%; font-family: var(--mono); font-size: 12.5px; }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.chip { font: 12px var(--mono); padding: 3px 8px; border-radius: 6px; border: 1px solid var(--line);
+  background: var(--panel2); cursor: pointer; color: var(--muted); }
+.chip.on { background: var(--accent); border-color: var(--accent); color: #1a1405; font-weight: 600; }
+
+/* takes */
+.take { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto auto; gap: 4px 12px; align-items: center;
+  padding: 9px 0; border-top: 1px solid var(--line); }
+.take:first-child { border-top: 0; }
+.take .name { font: 13px var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.take .meta { font: 12px var(--mono); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.take .meta .clipped { color: var(--rec); font-weight: 600; }
+.play { width: 32px; height: 32px; border-radius: 50%; padding: 0; display: grid; place-items: center; font-size: 12px; }
+.take.playing .play { background: var(--accent); border-color: var(--accent); color: #1a1405; }
+.take .acts { display: flex; gap: 6px; }
+#player { width: 100%; margin-top: 10px; display: none; height: 34px; }
+#player.show { display: block; }
+
+/* input strips */
+.strips { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) auto; gap: 10px; }
+@media (max-width: 620px) { .strips { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.strip { background: var(--panel2); border: 1px solid var(--line); border-radius: 9px; padding: 11px;
+  display: flex; flex-direction: column; gap: 9px; min-width: 0; }
+.strip h3 { margin: 0; font: 600 13px var(--mono); display: flex; justify-content: space-between; align-items: baseline; }
+.strip h3 small { font: 11px system-ui; color: var(--muted); font-weight: 400; }
+.strip .body { display: flex; gap: 10px; height: 150px; }
+.strip .side { flex: 1; display: flex; flex-direction: column; justify-content: space-between; min-width: 0; gap: 6px; }
+.mval { font: 12px var(--mono); cursor: pointer; align-self: flex-start; }
+.gain { font: 600 20px var(--mono); }
+.gain small { font-size: 11px; color: var(--muted); font-weight: 400; }
+input[type=range] { width: 100%; accent-color: var(--accent); margin: 0; }
+.toggles { display: flex; gap: 6px; flex-wrap: wrap; }
+.toggles .btn { flex: 1; padding: 4px 6px; font-size: 12px; }
+.digi { display: flex; gap: 4px; height: 100%; }
+.digi .m { display: flex; flex-direction: column; align-items: center; gap: 4px; font: 9.5px var(--mono); color: var(--muted); }
+.digi .m .meter { flex: 1; width: 8px; }
+
+/* tabs */
+.tabs { display: flex; gap: 4px; margin: -4px 0 14px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.tab { background: none; border: 0; border-bottom: 2px solid transparent; padding: 8px 12px; cursor: pointer; color: var(--muted); }
+.tab.on { color: var(--text); border-bottom-color: var(--accent); }
+.tabpane { display: none; } .tabpane.on { display: block; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; flex-wrap: wrap; }
+.seg button { background: var(--panel2); border: 0; border-right: 1px solid var(--line); padding: 6px 11px; cursor: pointer; font-size: 12.5px; }
+.seg button:last-child { border-right: 0; }
+.seg button.on { background: var(--accent); color: #1a1405; font-weight: 600; }
+.mixrow { display: grid; grid-template-columns: 66px 26px minmax(0, 1fr) 58px 84px; gap: 10px; align-items: center; padding: 5px 0; }
+.mixrow .n { font: 12.5px var(--mono); }
+.mixrow .db { font: 12px var(--mono); text-align: right; color: var(--muted); }
+.mixrow .db.live { color: var(--text); }
+.mixhead { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 14px 0 4px; }
+.row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 9px 0; border-top: 1px solid var(--line); }
+.row:first-child { border-top: 0; }
+.row .t small { display: block; color: var(--muted); font-size: 12px; }
+#sync { display: none; margin: 14px 20px 0; padding: 10px 14px; border-radius: var(--radius); background: #33290f;
+  border: 1px solid #6b5520; color: #ffe9b8; align-items: center; gap: 14px; flex-wrap: wrap; }
+#sync.show { display: flex; }
+#sync .btn { background: var(--accent); border-color: var(--accent); color: #1a1405; font-weight: 600; }
+.warn { margin: 10px 0 0; padding: 8px 12px; border-radius: 8px; background: #3a1d1f; border: 1px solid #6b2a2e; color: #ffd9d9; font-size: 12.5px; }
+.btn.unk { border-style: dashed; }
+.mbtn { width: 26px; height: 22px; padding: 0; font: 600 11px var(--mono); border-radius: 5px; }
+.mbtn.on { background: var(--rec); border-color: var(--rec); color: #fff; }
+.corr { position: relative; height: 10px; border-radius: 3px; background: linear-gradient(to right, #5a2326 0%, #5a2326 50%, #1f4a37 50%, #1f4a37 100%); }
+.corr i { position: absolute; top: -3px; bottom: -3px; width: 4px; margin-left: -2px; border-radius: 2px; background: #fff; left: 50%; transition: left .12s linear; }
+.corr.bad i { background: var(--rec); }
+table.matrix { border-collapse: collapse; width: 100%; font: 11.5px var(--mono); }
+table.matrix th { font-weight: 500; color: var(--muted); padding: 4px 6px; text-align: center; }
+table.matrix th:first-child, table.matrix td:first-child { text-align: left; color: var(--text); }
+table.matrix td { padding: 0; border: 1px solid var(--line); text-align: center; height: 24px; cursor: pointer; color: var(--muted); }
+table.matrix td.live { background: #3d3216; color: var(--accent); font-weight: 600; }
+table.matrix td.muted { color: var(--rec); }
+table.matrix td:hover { outline: 1px solid var(--accent); }
+body.simple .adv { display: none !important; }
+body.advanced .simp { display: none !important; }
+.contents { display: contents; }
+#health { border-radius: 10px; padding: 14px 16px; background: var(--panel2); border: 1px solid var(--line); display: flex; gap: 14px; align-items: flex-start; }
+#health .lamp { width: 16px; height: 16px; border-radius: 50%; margin-top: 4px; flex: none; background: var(--muted); }
+#health.good .lamp { background: var(--ok); } #health.warn .lamp { background: var(--warn); } #health.bad .lamp { background: var(--rec); }
+#health.bad { border-color: var(--rec); } #health.warn { border-color: #6b5520; }
+#health b { display: block; font-size: 16px; font-weight: 600; } #health span { color: var(--muted); font-size: 13px; }
+.card { padding: 16px 0; border-top: 1px solid var(--line); }
+.card h3 { margin: 0 0 4px; font-size: 15px; font-weight: 600; }
+.card p { margin: 0 0 12px; color: var(--muted); font-size: 13px; }
+.card .acts { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #1a1405; font-weight: 600; }
+.btn.primary:hover:not(:disabled) { background: #f2c466; border-color: #f2c466; }
+.lvl { display: grid; grid-template-columns: auto minmax(0, 1fr) auto 44px; gap: 10px; align-items: center; margin-top: 12px; font-size: 12.5px; color: var(--muted); }
+.lvl output { font: 600 15px var(--mono); color: var(--text); text-align: right; }
+.state { font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 99px; background: var(--panel2); border: 1px solid var(--line); color: var(--muted); margin-left: 8px; }
+.state.on { background: #1d3a2c; border-color: #2a6b4b; color: #9be3bd; }
+#auto { position: fixed; inset: 0; background: rgba(8, 9, 11, .82); display: none; place-items: center; z-index: 8; }
+#auto.show { display: grid; }
+#auto .box { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 28px 32px; width: min(520px, 92vw); text-align: center; }
+#auto h3 { margin: 0 0 8px; font-size: 20px; } #auto p { color: var(--muted); margin: 0 0 18px; }
+#auto .count { font: 600 56px/1 var(--mono); margin: 6px 0 16px; }
+#toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #3a1d1f;
+  border: 1px solid #6b2a2e; color: #ffd9d9; padding: 9px 16px; border-radius: 9px; display: none; max-width: 80vw; z-index: 9; }
+#toast.info { background: #1d3a2c; border-color: #2a6b4b; color: #d9ffe9; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Babyface</h1>
+  <span class="pill"><span class="dot" id="devdot"></span><b id="devname">Looking for device…</b></span>
+  <span class="pill" id="demopill" style="display:none;background:#5b3fa8;border-color:#5b3fa8;color:#fff;font-weight:700;letter-spacing:.08em">SIMULATION — NO REAL DEVICE</span>
+  <span class="pill">Sample rate
+    <select id="rate" title="Sample rate (restarts the input stream)"></select></span>
+  <span class="pill" id="xr" title="Dropped audio blocks since the stream started">Dropouts <b id="xruns">0</b></span>
+  <span class="spacer"></span>
+  <span class="seg" id="mode"><button data-m="simple">Simple</button><button data-m="advanced">All controls</button></span>
+  <span class="pill" id="disk"></span>
+</header>
+<div id="banner"></div>
+<div id="sync"></div>
+
+<main>
+  <div class="col">
+    <section id="recorder">
+      <div class="rec-top">
+        <div>
+          <div id="recstate"><span class="dot"></span><span id="recstatetxt">READY</span></div>
+          <div id="timer">0:00:00<small>.0</small></div>
+        </div>
+      </div>
+      <div id="recinfo"></div>
+      <div class="rec-btns">
+        <button class="btn" id="b-rec">● Record <kbd>Space</kbd></button>
+        <button class="btn" id="b-retake" title="Set the current take aside and start a new one immediately">↺ Retake <kbd>Space</kbd></button>
+        <button class="btn" id="b-stop">■ Stop &amp; keep <kbd>Enter</kbd></button>
+        <button class="btn" id="b-discard" title="Stop and move this take to the discarded folder">✕ Stop &amp; discard</button>
+      </div>
+      <div class="bigmeters" id="bigmeters"></div>
+      <div class="settings">
+        <div class="contents adv"><label>Record inputs</label><div class="chips" id="chans"></div></div>
+        <label for="outdir">Save to</label><input type="text" id="outdir" spellcheck="false">
+        <div class="contents adv"><label for="prefix">File name</label>
+        <div style="display:flex;gap:8px;align-items:center">
+          <input type="text" id="prefix" spellcheck="false" style="max-width:220px">
+          <span class="note">_date_time.wav · 24-bit</span></div>
+        <label for="preroll">Pre-roll</label>
+        <div><select id="preroll">
+            <option value="0">Off</option><option value="2">2 s</option><option value="5">5 s</option>
+            <option value="10">10 s</option><option value="30">30 s</option></select>
+          <span class="note">Each new recording also includes the moments just before you pressed Record (needs live meters on).</span></div>
+        <label>Live meters</label>
+        <div><button class="btn small" id="monitor"></button>
+          <span class="note" id="monnote"></span></div></div>
+      </div>
+    </section>
+
+    <section>
+      <h2>Takes <span class="note" id="takecount" style="text-transform:none;letter-spacing:0"></span></h2>
+      <div id="takes"></div>
+      <audio id="player" controls preload="none"></audio>
+      <div class="note" id="discnote" style="margin-top:10px"></div>
+    </section>
+  </div>
+
+  <div class="col">
+    <section class="simp">
+      <h2>Your microphones</h2>
+      <div id="health"><i class="lamp"></i><div><b id="healthhead">Listening…</b><span id="healthtext"></span></div></div>
+      <div id="simplebody"></div>
+      <p class="note" style="margin:14px 0 0">This view looks after the two microphone sockets (1 and 2). For everything else —
+        the other inputs, routing, outputs, digital settings — switch to <a href="#" id="toadv" style="color:var(--accent)">All controls</a>.</p>
+    </section>
+
+    <section class="adv">
+      <h2>Inputs</h2>
+      <div class="strips" id="strips"></div>
+      <p class="note" style="margin:12px 0 0">The Linux driver cannot read settings back from the Babyface, so
+        the panel remembers everything you set here. A “?” or dashed outline means that control has never been
+        set from this panel, so its real state is unknown.</p>
+    </section>
+
+    <section class="adv">
+      <div class="tabs" id="tabs">
+        <button class="tab on" data-t="mix">Monitor mix</button>
+        <button class="tab" data-t="matrix">Routing</button>
+        <button class="tab" data-t="out">Output levels</button>
+        <button class="tab" data-t="clock">Clock &amp; digital</button>
+        <button class="tab" data-t="setups">Setups</button>
+      </div>
+      <div class="tabpane on" id="t-mix">
+        <div class="seg" id="outsel"></div>
+        <p class="note" style="margin:10px 0 0">What you hear on the selected output: each input (zero-latency
+          monitoring, mixed inside the Babyface) and each computer playback stream. 0 dB is unity.</p>
+        <div id="fbwarn"></div>
+        <div id="mixrows"></div>
+      </div>
+      <div class="tabpane" id="t-matrix">
+        <p class="note" style="margin-top:0">Everything that is routed anywhere, at a glance. Rows are sources, columns are
+          outputs; a figure is the level in dB. Click a cell to open that output's mix.</p>
+        <div id="matrix"></div>
+      </div>
+      <div class="tabpane" id="t-out"><div id="outrows"></div></div>
+      <div class="tabpane" id="t-clock"><div id="clockrows"></div></div>
+      <div class="tabpane" id="t-setups">
+        <p class="note" style="margin-top:0">A setup stores every control on this page (gains, phantom power,
+          pads, monitor mix, mutes, output levels, clock) as it is now. Applying one sends all of it to the
+          device, for example one setup for tracking with headphones and another for playback on speakers.</p>
+        <div style="display:flex;gap:8px;margin:10px 0">
+          <input type="text" id="pname" placeholder="Name, e.g. DPA 4011 stereo pair" style="flex:1">
+          <button class="btn" id="psave">Save current</button>
+        </div>
+        <div id="presets"></div>
+        <div class="row" style="margin-top:12px;border-top:1px solid var(--line)">
+          <div class="t">Send my settings whenever the Babyface connects
+            <small>Because the device's state can't be read, this is how it is kept matching the panel after plugging in
+              or powering on. It includes phantom power and output levels, exactly as you last set them here.</small></div>
+          <button class="btn" id="autosend"></button></div>
+      </div>
+    </section>
+  </div>
+</main>
+<div id="auto"><div class="box">
+  <h3 id="autohead"></h3><p id="autotext"></p><div class="count" id="autocount"></div>
+  <div class="bigmeters" id="autometers" style="margin:0 0 18px"></div>
+  <button class="btn" id="autocancel">Cancel</button></div></div>
+<div id="toast"></div>
+
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+function el(tag, attrs = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === "class") e.className = v;
+    else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else if (v !== false && v != null) e.setAttribute(k, v);
+  }
+  for (const k of kids) if (k != null) e.append(k);
+  return e;
+}
+let S = null, F = null, C = {}, rev = -1, outPair = 1, dragging = false;
+let UI = { mutes: {}, outs: {} }, SYNC = { pending: 0, remembered: 0 }, corrS = 0;
+function saveUi() { clearTimeout(saveUi.t); saveUi.t = setTimeout(() => api("/api/ui", { ui: UI }), 300); }
+const OUTS = ["AN1","AN2","PH3","PH4","AS1","AS2","ADAT3","ADAT4","ADAT5","ADAT6","ADAT7","ADAT8"];
+const INS = ["AN1","AN2","IN3","IN4","AS1","AS2","ADAT3","ADAT4","ADAT5","ADAT6","ADAT7","ADAT8"];
+const PAIRNAMES = ["Main out 1/2", "Phones 3/4", "S/PDIF · ADAT 1/2", "ADAT 3/4", "ADAT 5/6", "ADAT 7/8"];
+
+function toast(msg, info) {
+  const t = $("#toast"); t.textContent = msg; t.className = info ? "info" : ""; t.style.display = "block";
+  clearTimeout(toast.t); toast.t = setTimeout(() => t.style.display = "none", info ? 2500 : 5000);
+}
+async function api(path, body) {
+  try {
+    const r = await fetch(path, body === undefined ? {} :
+      { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error || r.statusText);
+    return j;
+  } catch (e) { toast(e.message); return null; }
+}
+const db = x => x > 0 ? 20 * Math.log10(x) : -120;
+const fmtDb = d => d <= -90 ? "−∞" : d.toFixed(1);
+function fmtTime(s, tenths) {
+  const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, sec = Math.floor(s % 60);
+  const base = `${h}:${String(m).padStart(2, "0")}:${String(sec).padStart(2, "0")}`;
+  return tenths ? [base, "." + Math.floor((s * 10) % 10)] : base;
+}
+function fmtSize(b) {
+  return b >= 1e9 ? (b / 1e9).toFixed(2) + " GB" : b >= 1e6 ? (b / 1e6).toFixed(1) + " MB" : Math.round(b / 1e3) + " kB";
+}
+
+/* ---------- meters ---------- */
+const meters = { big: [], strip: [] };
+function meter(group, ch, vertical, valEl) {
+  const cover = el("i", { class: "cover" }), hold = el("i", { class: "hold" });
+  const root = el("div", { class: "meter " + (vertical ? "v" : "h") }, cover, hold);
+  const m = { ch, root, cover, hold, vertical, valEl, lvl: -120, hd: -120, ht: 0, max: -120, clip: false };
+  if (valEl) { valEl.title = "Highest peak (dBFS) — click to reset"; valEl.onclick = () => { m.max = -120; m.clip = false; }; }
+  meters[group].push(m);
+  return m;
+}
+const pct = d => Math.max(0, Math.min(100, (d + 60) / 60 * 100));
+function feedMeters(p) {
+  for (const g of [meters.big, meters.strip]) for (const m of g) {
+    const v = p[m.ch] || 0, d = db(v);
+    if (d > m.lvl) m.lvl = d;
+    if (d > m.hd) { m.hd = d; m.ht = performance.now(); }
+    if (d > m.max) m.max = d;
+    if (v >= 0.999999) m.clip = true;
+  }
+}
+/* ---------- Simple view ---------- */
+let MODE = localStorage.getItem("bf-mode") || "simple";
+const simple = () => MODE === "simple";
+const micName = (c, names) => simple() && c < 2 ? "Mic " + (c + 1) : names[c];
+const hist = [];                      // recent peaks of mic 1 and 2, in dB, for the plain-language check
+function health() {
+  const box = $("#health"); if (!box || !F) return;
+  const set = (cls, head, text) => { box.className = cls; if ($("#healthhead").textContent !== head) $("#healthhead").textContent = head;
+    if ($("#healthtext").textContent !== text) $("#healthtext").textContent = text; };
+  if (F.s === "disconnected") return set("", "The Babyface isn't connected", "Plug it in and it will appear here by itself.");
+  if (F.s === "standby") return set("", "Not listening", "Live meters are switched off (in All controls), so the mics are only checked while recording.");
+  if (F.s !== "running" || F.p.length < 2) return set("warn", "Can't hear the microphones right now", F.e || "");
+  hist.push([db(F.p[0]), db(F.p[1])]); if (hist.length > 100) hist.shift();   // about 5 seconds
+  const m1 = Math.max(...hist.map(h => h[0])), m2 = Math.max(...hist.map(h => h[1])), top = Math.max(m1, m2);
+  const both = hist.filter(h => Math.max(h[0], h[1]) > -55);
+  const gap = both.length > 10 ? both.reduce((a, h) => a + h[1] - h[0], 0) / both.length : 0;
+  if (top >= -0.1) return set("bad", "Too loud — it's distorting", "The sound is hitting the ceiling and will crackle on the recording. Turn the recording level down, or press “Set the level for me”.");
+  if (top < -60) return set("", "Hearing almost nothing", "Make some sound. If the bars still don't move, the microphones may need power (below) or may not be plugged in.");
+  if (Math.abs(gap) > 10) { const q = gap > 0 ? 1 : 2;
+    return set("warn", `Mic ${q} is much quieter than Mic ${3 - q}`, "If both are about the same distance from the sound, they should read alike. Press “Make both mics the same”, or “Set the level for me”."); }
+  if (F.c != null && corrS < -0.3) return set("warn", "The two mics are working against each other", "They are picking up the sound in opposite directions, which makes it thin when the two are combined. Check that both mics face the same way and are wired the same.");
+  if (top > -5) return set("warn", "Loud — close to distorting", "It's fine at this moment, but anything louder will crackle. Turning the level down a little is safer.");
+  if (top < -35) return set("good", "Both mics are working — the sound is quiet", "Fine if this is a quiet moment. If this is as loud as it gets, turn the recording level up or press “Set the level for me”.");
+  return set("good", "Both mics are working and the level is good", "Loud enough to be clear, with room to spare before it distorts.");
+}
+async function flushNow() {
+  if (!pending.size) return;
+  const sets = [...pending].map(([numid, values]) => ({ numid, values })); pending.clear();
+  await api("/api/control", { sets });
+}
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+function setBothGains(v) { v = Math.max(0, Math.min(65, Math.round(v))); setCtl("Mic-AN1 Gain", [v]); setCtl("Mic-AN2 Gain", [v]); C["Mic-AN1 Gain"].known = C["Mic-AN2 Gain"].known = true; return v; }
+function buildSimple() {
+  const w = $("#simplebody"); w.replaceChildren();
+  const g1 = C["Mic-AN1 Gain"], g2 = C["Mic-AN2 Gain"];
+  if (!g1 || !g2) { w.append(el("div", { class: "card" }, el("p", {}, S && S.device
+    ? "This computer's Linux version doesn't offer level control for the Babyface, so only recording is available here."
+    : "Connect the Babyface to set up your microphones."))); return; }
+  const card = (title, state, text, ...kids) => { const c = el("div", { class: "card" },
+    el("h3", {}, title, state ? el("span", { class: "state" + (state[1] ? " on" : "") }, state[0]) : null), el("p", {}, text), ...kids); w.append(c); return c; };
+
+  /* level */
+  const known = g1.known && g2.known, same = known && g1.values[0] === g2.values[0];
+  const out = el("output", {}, known && same ? String(g1.values[0]) : "–");
+  const sl = el("input", { type: "range", min: 0, max: 65, step: 1, value: known ? Math.min(g1.values[0], g2.values[0]) : 30 });
+  sl.oninput = () => { out.textContent = setBothGains(+sl.value); sl.dataset.moved = 1; };
+  sl.onchange = () => buildSimple();
+  const acts = el("div", { class: "acts" }, el("button", { class: "btn primary", onclick: autoLevel }, "Set the level for me"));
+  if (known && !same) acts.append(el("button", { class: "btn", onclick: () => { setBothGains(Math.min(g1.values[0], g2.values[0])); buildSimple(); toast("Both mics are now at the same level", true); } }, "Make both mics the same"));
+  card("Recording level", known ? (same ? ["Both mics the same", true] : ["Mics set differently", false]) : ["Not set yet", false],
+    !known ? "The panel doesn't know how the mics are set at the moment. Press the button, make your loudest sound, and it will set both mics to the same, sensible level."
+      : same ? "How strongly the microphones are picked up. Both are kept the same. Too low and the recording is faint and hissy; too high and loud moments crackle."
+      : `Mic 1 is at ${g1.values[0]} and Mic 2 at ${g2.values[0]}, so one will record louder than the other.`,
+    acts, el("div", { class: "lvl" }, "Quieter", sl, "Louder", out));
+
+  /* power */
+  const p1 = C["Mic-AN1 48V"], p2 = C["Mic-AN2 48V"];
+  if (p1 && p2) {
+    const pk = p1.known && p2.known, on = pk && p1.values[0] && p2.values[0];
+    const setP = async v => {
+      if (v && !confirm("Switch microphone power on for both mics?\n\nRight for studio (condenser) microphones. Don't use it with ribbon microphones.")) return;
+      if (!v && !(pk && (p1.values[0] || p2.values[0]))) {
+        if (!confirm("The panel can't tell whether power is on right now. To be certain it ends up off, it has to switch it on for an instant first.\n\nGo ahead?")) return;
+        setCtl(p1.name, [true]); setCtl(p2.name, [true]); await flushNow(); await sleep(400);
+      }
+      setCtl(p1.name, [v]); setCtl(p2.name, [v]); p1.known = p2.known = true; await flushNow(); buildSimple();
+    };
+    card("Microphone power", pk ? [on ? "On" : p1.values[0] || p2.values[0] ? "On for one mic only" : "Off", !!on] : ["Not sure", false],
+      "Most studio microphones (condensers) only work when the Babyface sends them power, also called “phantom power” or “48V”. Stage-style dynamic mics don't need it. If a mic is silent, this is the first thing to check."
+        + (pk ? "" : " The panel can't read this from the device, so it shows “Not sure” until you choose here."),
+      el("div", { class: "acts" }, el("button", { class: "btn" + (on ? " on" : ""), onclick: () => setP(true) }, "Power on"),
+        el("button", { class: "btn", onclick: () => setP(false) }, "Power off")));
+  }
+
+  /* hear yourself */
+  const names = { ll: "Mic-AN1-PH3 Playback Volume", lr: "Mic-AN1-PH4 Playback Volume", rl: "Mic-AN2-PH3 Playback Volume", rr: "Mic-AN2-PH4 Playback Volume" };
+  if (Object.values(names).every(n => C[n])) {
+    const v = k => C[names[k]].values[0], hk = Object.values(names).every(n => C[n].known);
+    const on = Math.max(v("ll"), v("lr"), v("rl"), v("rr")) > 1, wide = !(v("lr") > 1 || v("rl") > 1);
+    let lvl = on ? v2db(Math.max(v("ll"), v("rr"), v("lr"), v("rl")), C[names.ll]) : -6;
+    const apply = (isOn, isWide) => { const x = isOn ? db2v(lvl, C[names.ll]) : 0, y = isOn && !isWide ? x : 0;
+      setCtl(names.ll, [x]); setCtl(names.rr, [x]); setCtl(names.lr, [y]); setCtl(names.rl, [y]);
+      Object.values(names).forEach(n => C[n].known = true); delete UI.mutes["i0>1"]; delete UI.mutes["i1>1"]; saveUi(); };
+    const hs = el("input", { type: "range", min: -30, max: 6, step: 1, value: lvl });
+    hs.oninput = () => { lvl = +hs.value; apply(true, wide); }; hs.onchange = () => buildSimple();
+    card("Hear yourself in the headphones", hk ? [on ? "On" : "Off", on] : ["Not sure", false],
+      "Sends the microphones straight to the Babyface's headphone socket, with no delay, so you can hear what you're recording. Keep this off if you aren't wearing headphones.",
+      el("div", { class: "acts" },
+        el("button", { class: "btn" + (on ? " on" : ""), onclick: () => { apply(true, wide); buildSimple(); } }, "On"),
+        el("button", { class: "btn", onclick: () => { apply(false, wide); buildSimple(); } }, "Off"),
+        on ? el("button", { class: "btn small", style: "margin-left:8px", onclick: () => { apply(true, !wide); buildSimple(); } },
+          wide ? "Now: Mic 1 left ear, Mic 2 right ear — change to both ears" : "Now: both mics in both ears — change to one per ear") : null),
+      on ? el("div", { class: "lvl" }, "Quieter", hs, "Louder", el("output", {}, "")) : null);
+  }
+
+  /* very loud sources */
+  const d1 = C["Mic-AN1 PAD"], d2 = C["Mic-AN2 PAD"];
+  if (d1 && d2) {
+    const dk = d1.known && d2.known, on = dk && d1.values[0] && d2.values[0];
+    const setD = v => { setCtl(d1.name, [v]); setCtl(d2.name, [v]); d1.known = d2.known = true; buildSimple(); };
+    card("Very loud sound?", dk ? [on ? "Reduced" : "Normal", !!on] : null,
+      "For drums, guitar amps or brass right next to the mic. If it still distorts with the recording level all the way down, switch this on (it's the “pad”) and set the level again.",
+      el("div", { class: "acts" }, el("button", { class: "btn" + (on ? " on" : ""), onclick: () => setD(true) }, "Reduce for loud sources"),
+        el("button", { class: "btn", onclick: () => setD(false) }, "Normal")));
+  }
+}
+let autoRun = 0;
+async function autoLevel() {
+  if (!F || F.s !== "running") return toast("The microphones aren't being listened to right now. Check the Babyface is connected and live meters are on.");
+  const run = ++autoRun, box = $("#auto"), g1 = C["Mic-AN1 Gain"], g2 = C["Mic-AN2 Gain"];
+  const say = (h, t, c = "") => { $("#autohead").textContent = h; $("#autotext").textContent = t; $("#autocount").textContent = c; };
+  const am = $("#autometers"); am.replaceChildren(); const saved = meters.big; meters.big = [];
+  for (const c of [0, 1]) { const val = el("div", { class: "val" }, ""); am.append(el("div", { class: "lbl" }, "Mic " + (c + 1)), meter("big", c, false, val).root, val); }
+  const mine = meters.big; meters.big = saved.concat(mine);
+  const done = () => { meters.big = meters.big.filter(m => !mine.includes(m)); box.classList.remove("show"); buildSimple(); if (!simple()) buildStrips(); };
+  $("#autocancel").textContent = "Cancel"; $("#autocancel").onclick = () => { autoRun++; done(); };
+  box.classList.add("show");
+  // Start from a known, equal setting so that what is measured means something.
+  let cur = g1.known && g2.known ? Math.min(g1.values[0], g2.values[0]) : 30;
+  if (!(g1.known && g2.known && g1.values[0] === g2.values[0])) { say("Getting ready…", "Putting both mics at the same starting level."); setBothGains(cur); await flushNow(); await sleep(700); }
+  let attempt = 0, result = null;
+  while (run === autoRun && attempt < 3 && !result) {
+    attempt++;
+    let pk = [-120, -120];
+    for (let t = 8; t > 0 && run === autoRun; t -= 0.1) {
+      say(attempt === 1 ? "Make your loudest sound now" : "Once more, just as loud",
+        "Sing, play or speak the loudest part of what you're going to record. Keep going until the count reaches zero.", String(Math.ceil(t)));
+      await sleep(100);
+      if (F && F.p.length > 1) pk = [Math.max(pk[0], db(F.p[0])), Math.max(pk[1], db(F.p[1]))];
+    }
+    if (run !== autoRun) return;
+    const top = Math.max(...pk);
+    if (top < -62 && cur >= 50) { result = ["I couldn't hear anything", "The level hasn't been changed. Check the mics are plugged in, and that microphone power is on if they need it."]; break; }
+    if (top < -62) { cur = setBothGains(cur + 20); await flushNow(); await sleep(700); continue; }       // far too quiet to judge: turn up and listen again
+    const clipped = top >= -0.3, want = cur + (clipped ? -15 : -12 - top), next = setBothGains(want);
+    await flushNow();
+    if (clipped && next > 0) { cur = next; await sleep(700); continue; }                              // it was distorting, so the true loudness is unknown: turn down and listen again
+    const gap = pk[1] - pk[0];
+    result = [want < 0 ? "Still very loud" : "All set", (want < 0
+      ? "The level is as low as it goes and your loudest sound is still strong. Switch on “Reduce for loud sources” and run this again."
+      : `Both mics are now at the same level (${next}). Your loudest sound will sit comfortably below the point where it distorts.`)
+      + (Math.abs(gap) > 8 ? ` Mic ${gap > 0 ? 2 : 1} heard it noticeably louder than the other; with both set the same, that's down to where the mics are placed.` : "")];
+  }
+  if (run !== autoRun) return;
+  if (!result) result = ["Nearly there", "The level has been adjusted, but the sound kept changing too much to finish. Run it again and keep the loudness steady."];
+  say(result[0], result[1]); $("#autocancel").textContent = "Done"; $("#autocancel").onclick = done;
+}
+function setMode(m) {
+  MODE = m; localStorage.setItem("bf-mode", m);
+  document.body.className = m;
+  for (const b of $("#mode").children) b.classList.toggle("on", b.dataset.m === m);
+  bigSig = ""; if (S) { loadState(); if (m === "advanced") { buildStrips(); buildMix(); buildMatrix(); buildOut(); buildClock(); } else buildSimple(); }
+}
+let lastFrame = performance.now();
+function frame(now) {
+  const dt = Math.min(0.1, (now - lastFrame) / 1000); lastFrame = now;
+  for (const g of [meters.big, meters.strip]) for (const m of g) {
+    m.lvl = Math.max(-120, m.lvl - 26 * dt);
+    if (now - m.ht > 1500) m.hd = Math.max(m.lvl, m.hd - 40 * dt);
+    const a = pct(m.lvl), h = pct(m.hd);
+    if (m.vertical) { m.cover.style.height = (100 - a) + "%"; m.hold.style.bottom = `calc(${h}% - 1px)`; }
+    else { m.cover.style.width = (100 - a) + "%"; m.hold.style.left = `calc(${h}% - 1px)`; }
+    m.hold.style.display = h > 0.5 ? "" : "none";
+    if (m.valEl) {
+      const t = m.clip ? "CLIP" : fmtDb(m.max);
+      if (m.valEl.textContent !== t) m.valEl.textContent = t;
+      m.valEl.classList.toggle("clip", m.clip);
+    }
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+/* ---------- live events ---------- */
+function connect() {
+  const es = new EventSource("/api/events");
+  es.onmessage = ev => {
+    F = JSON.parse(ev.data);
+    feedMeters(F.p);
+    renderFast();
+    if (F.rev !== rev) { rev = F.rev; loadState(); }
+  };
+  es.onerror = () => { F = null; $("#devdot").className = "dot bad"; $("#devname").textContent = "Server not running"; };
+}
+function renderFast() {
+  const r = F.r, live = !!r;
+  $("#recorder").classList.toggle("live", live);
+  $("#recstatetxt").textContent = live ? "RECORDING" : F.s === "running" ? "READY" :
+    F.s === "standby" ? "READY (METERS OFF)" : F.s === "disconnected" ? "NOT CONNECTED" : "INPUT ERROR";
+  const [a, b] = fmtTime(live ? r.t : 0, true);
+  $("#timer").firstChild.textContent = a; $("#timer").lastChild.textContent = b;
+  $("#b-rec").style.display = live ? "none" : "";
+  for (const id of ["b-retake", "b-stop", "b-discard"]) $("#" + id).style.display = live ? "" : "none";
+  $("#b-rec").disabled = F.s === "disconnected";
+  if (live) {
+    let s = `${r.name} · ${fmtSize(r.bytes)} · peak ${fmtDb(db(r.peak))} dBFS`;
+    if (r.clips) s += ` · CLIPPED ×${r.clips}`;
+    $("#recinfo").textContent = s;
+  } else if (S) {
+    const n = (S.config.channels || []).length || 2, rate = S.rate || S.config.rate;
+    $("#recinfo").textContent = S.disk ? `Room for about ${fmtTime(S.disk.free / (rate * n * 3))} at these settings` : "";
+  }
+  const cb = $("#corr");
+  if (cb) {
+    if (F.c == null) { cb.firstChild.style.display = "none"; $("#corrval").textContent = ""; }
+    else { corrS += (F.c - corrS) * 0.25; cb.firstChild.style.display = ""; cb.firstChild.style.left = (50 + 50 * corrS) + "%";
+      cb.classList.toggle("bad", corrS < -0.1); $("#corrval").textContent = (corrS >= 0 ? "+" : "−") + Math.abs(corrS).toFixed(2); }
+  }
+  health();
+  $("#xruns").textContent = F.x; $("#xr").style.color = F.x ? "var(--rec)" : "";
+  const bn = $("#banner");
+  bn.textContent = F.e || ""; bn.classList.toggle("show", !!F.e);
+  $("#rate").disabled = live;
+  document.title = live ? "● " + a + " — Babyface" : "Babyface";
+}
+
+/* ---------- state ---------- */
+let stripSig = "", bigSig = "";
+async function loadState() {
+  const s = await api("/api/state"); if (!s) return;
+  const firstDev = !S || JSON.stringify(S.device) !== JSON.stringify(s.device);
+  S = s;
+  $("#devdot").className = "dot " + (s.device ? (s.status === "error" ? "warn" : "ok") : "bad");
+  $("#devname").textContent = s.device ? s.device.name : "Babyface not connected";
+  $("#demopill").style.display = s.demo ? "" : "none";
+  const rs = $("#rate"); rs.replaceChildren();
+  const rates = Object.keys(s.rates).length ? Object.keys(s.rates) : [String(s.config.rate)];
+  for (const r of rates) rs.append(el("option", { value: r, selected: +r === (s.rate || s.config.rate) }, (r / 1000) + " kHz"));
+  $("#disk").textContent = s.disk ? fmtSize(s.disk.free) + " free" : "";
+  if (document.activeElement !== $("#outdir")) $("#outdir").value = s.outdir;
+  if (document.activeElement !== $("#prefix")) $("#prefix").value = s.config.prefix;
+  $("#preroll").value = String(s.config.preroll || 0);
+  $("#autosend").textContent = s.config.autosend ? "On" : "Off";
+  $("#autosend").classList.toggle("on", !!s.config.autosend);
+  $("#monitor").textContent = s.config.monitor ? "On" : "Off";
+  $("#monitor").classList.toggle("on", s.config.monitor);
+  $("#monnote").textContent = s.config.monitor
+    ? "Keeps the inputs open so levels show before you record."
+    : "Inputs are only opened while recording, leaving the device free for other programs.";
+  const names = s.chnames.length ? s.chnames : INS;
+  const cw = $("#chans"); cw.replaceChildren();
+  names.forEach((n, i) => cw.append(el("button", { class: "chip" + (s.config.channels.includes(i) ? " on" : ""),
+    onclick: () => { const set = new Set(S.config.channels); set.has(i) ? set.delete(i) : set.add(i);
+      api("/api/config", { channels: [...set] }); } }, n)));
+  const sig = s.config.channels.join() + "|" + names.join() + MODE;
+  if (sig !== bigSig) { bigSig = sig; buildBigMeters(names); }
+  if (names.join() !== stripSig || firstDev) { stripSig = names.join(); await loadControls(true); }
+  renderTakes(); renderPresets();
+  if (F) renderFast();
+}
+function buildBigMeters(names) {
+  const w = $("#bigmeters"); w.replaceChildren(); meters.big = [];
+  for (const c of S.config.channels) {
+    if (c >= names.length) continue;
+    const val = el("div", { class: "val" }, "−∞");
+    w.append(el("div", { class: "lbl" }, micName(c, names)), meter("big", c, false, val).root, val);
+  }
+  const sc = el("div", { class: "scale" });
+  for (const t of [-60, -48, -36, -24, -18, -12, -6, 0]) sc.append(el("span", { style: `left:${pct(t)}%` }, t === 0 ? "0" : String(t)));
+  w.append(el("div"), sc, el("div"));
+  if (S.config.channels.length >= 2) w.append(
+    el("div", { class: "lbl adv", title: "Phase correlation of the first two recorded inputs" }, "Phase"),
+    el("div", { class: "corr adv", id: "corr", title: "Right of centre: the pair sums well to mono. Left of centre: partly out of phase — check mic polarity and placement." }, el("i")),
+    el("div", { class: "val adv", id: "corrval", style: "cursor:default" }, ""));
+}
+
+/* ---------- takes ---------- */
+function renderTakes() {
+  const w = $("#takes"); w.replaceChildren();
+  $("#takecount").textContent = S.takes.length ? `${S.takes.length} in ${S.outdir}` : "";
+  if (!S.takes.length) w.append(el("div", { class: "note" }, "No takes yet. Press Space to start recording."));
+  const cur = $("#player").dataset.name;
+  for (const t of S.takes) {
+    const meta = el("div", { class: "meta" });
+    const bits = [t.dur != null ? fmtTime(t.dur) : "?", fmtSize(t.size),
+      t.rate ? `${t.rate / 1000} kHz` : null, (t.channels || []).join("+") || (t.nch ? t.nch + " ch" : null)].filter(Boolean);
+    meta.append(bits.join(" · "));
+    if (t.peak != null) meta.append(" · ", el("span", { class: t.clips ? "clipped" : "" },
+      t.clips ? `CLIPPED (peak ${fmtDb(db(t.peak))})` : `peak ${fmtDb(db(t.peak))} dBFS`));
+    const row = el("div", { class: "take" + (cur === t.name && !$("#player").paused ? " playing" : "") },
+      el("button", { class: "btn play", title: "Play through this computer's default output", onclick: () => play(t.name) },
+        cur === t.name && !$("#player").paused ? "❚❚" : "▶"),
+      el("div", {}, el("div", { class: "name", title: t.name }, t.name), meta),
+      el("div", { class: "note" }, new Date(t.mtime * 1000).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })),
+      el("div", { class: "acts" },
+        el("button", { class: "btn small", onclick: () => renameTake(t.name) }, "Rename"),
+        el("button", { class: "btn small", title: "Move to the discarded folder", onclick: () => api("/api/takes/delete", { name: t.name }) }, "Discard")));
+    w.append(row);
+  }
+  $("#discnote").textContent = S.discarded
+    ? `${S.discarded} discarded take${S.discarded > 1 ? "s" : ""} kept in ${S.outdir}/discarded — nothing is deleted; empty that folder yourself when you're sure.`
+    : "Retaken and discarded takes are moved to a “discarded” folder rather than deleted.";
+}
+function play(name) {
+  const p = $("#player");
+  if (p.dataset.name === name && !p.paused) { p.pause(); return; }
+  if (p.dataset.name !== name) { p.src = "/takes/" + encodeURIComponent(name); p.dataset.name = name; }
+  p.classList.add("show"); p.play();
+}
+for (const ev of ["play", "pause", "ended"]) $("#player").addEventListener(ev, () => S && renderTakes());
+async function renameTake(name) {
+  const n = prompt("New name for this take:", name.replace(/\.wav$/i, ""));
+  if (n && n !== name) {
+    const p = $("#player"); if (p.dataset.name === name) { p.pause(); p.removeAttribute("src"); p.dataset.name = ""; p.classList.remove("show"); }
+    await api("/api/takes/rename", { name, new: n });
+  }
+}
+
+/* ---------- device controls ---------- */
+const pending = new Map();
+function setCtl(name, values) {
+  const c = C[name]; if (!c) return;
+  c.values = values; pending.set(c.numid, values);
+}
+setInterval(async () => {
+  if (!pending.size) return;
+  const sets = [...pending].map(([numid, values]) => ({ numid, values })); pending.clear();
+  await api("/api/control", { sets });
+}, 60);
+addEventListener("pointerdown", e => { if (e.target.type === "range") dragging = true; });
+addEventListener("pointerup", () => dragging = false);
+async function loadControls(force) {
+  if (!force && (dragging || pending.size)) return;
+  const r = await api("/api/controls"); if (!r) return;
+  const sig = JSON.stringify(r);
+  if (sig === loadControls.sig && !force) return;
+  loadControls.sig = sig;
+  C = {}; for (const c of r.controls) if (c.iface === "MIXER") C[c.name] = c;
+  UI = Object.assign({ mutes: {}, outs: {} }, r.ui);
+  SYNC = { pending: r.pending, remembered: r.remembered };
+  buildStrips(); buildMix(); buildMatrix(); buildOut(); buildClock(); renderSync();
+  if (!$("#auto").classList.contains("show")) buildSimple();
+}
+setInterval(() => { if (S && S.device && !document.hidden) loadControls(false); }, 5000);
+
+function renderSync() {
+  const w = $("#sync"), show = !!(S && S.device && SYNC.pending > 0);
+  w.classList.toggle("show", show); if (!show) return;
+  w.replaceChildren(
+    el("span", { style: "flex:1;min-width:260px" }, `${SYNC.pending} of the settings you made here have not been sent to the Babyface since it was connected, so the device may not match what the panel shows.`),
+    el("button", { class: "btn", onclick: async () => {
+      if (!confirm("Send all remembered settings to the Babyface now?\n\nThis includes phantom power, gains, the monitor mix and output levels, as shown in the panel.")) return;
+      const r = await api("/api/sync", {}); if (r) { toast(`Sent ${r.count} settings`, true); loadControls(true); } } }, "Send my settings"));
+}
+function toggleBtn(name, label, opts = {}) {
+  const c = C[name]; if (!c) return null;
+  const b = el("button", { class: "btn" + (c.values[0] ? " on" + (opts.red ? " red" : "") : "") + (c.known ? "" : " unk"),
+    title: c.known ? name : name + " — never set from this panel, real state unknown" }, label);
+  b.onclick = () => {
+    const nv = !C[name].values[0];
+    if (nv && opts.confirm && !confirm(opts.confirm)) return;
+    setCtl(name, [nv]); b.className = "btn" + (nv ? " on" + (opts.red ? " red" : "") : ""); b.blur();
+  };
+  return b;
+}
+function buildStrips() {
+  const w = $("#strips"); w.replaceChildren();
+  const old = Object.fromEntries(meters.strip.map(m => [m.ch, m])); meters.strip = [];
+  setTimeout(() => meters.strip.forEach(m => { const o = old[m.ch]; if (o) { m.max = o.max; m.clip = o.clip; } }));
+  const names = S.chnames.length ? S.chnames : INS;
+  for (let i = 0; i < Math.min(4, names.length); i++) {
+    const n = names[i], mic = i < 2, pfx = mic ? "Mic-" : "Line-";
+    const g = C[pfx + n + " Gain"];
+    const mval = el("span", { class: "mval" }, "−∞");
+    const side = el("div", { class: "side" }, mval);
+    if (g) {
+      const show = v => mic ? String(v) : (v / 2).toFixed(1);
+      const num = el("span", {}, g.known ? show(g.values[0]) : "?");
+      const sl = el("input", { type: "range", min: g.min, max: g.max, step: 1, value: g.values[0], title: g.name });
+      sl.oninput = () => { setCtl(g.name, [+sl.value]); num.textContent = show(+sl.value); };
+      side.append(el("div", {}, el("div", { class: "gain", title: "Preamp gain" }, num, el("small", {}, " dB")), sl));
+    }
+    const tg = el("div", { class: "toggles" });
+    if (mic) {
+      const a = toggleBtn(`Mic-${n} 48V`, "48V", { red: true,
+        confirm: `Turn on 48 V phantom power for ${n}?\n\nOnly do this with a microphone that needs it connected.` });
+      const p = toggleBtn(`Mic-${n} PAD`, "PAD");
+      if (a) tg.append(a); if (p) tg.append(p);
+    } else {
+      const s = C[`Line-${n} Sens.`];
+      if (s) s.items.forEach((it, k) => {
+        const b = el("button", { class: "btn" + (s.values[0] === k ? " on" : ""), title: s.name }, it);
+        b.onclick = () => { setCtl(s.name, [k]); [...tg.children].forEach((x, j) => x.classList.toggle("on", j === k)); b.blur(); };
+        tg.append(b);
+      });
+    }
+    w.append(el("div", { class: "strip" },
+      el("h3", {}, n, el("small", {}, mic ? "Mic / XLR" : "Line / Inst")),
+      el("div", { class: "body" }, meter("strip", i, true, mval).root, side), tg));
+  }
+  if (names.length > 4) {
+    const d = el("div", { class: "digi" });
+    for (let i = 4; i < names.length; i++)
+      d.append(el("div", { class: "m" }, meter("strip", i, true).root, names[i].replace("ADAT", "A")));
+    w.append(el("div", { class: "strip" }, el("h3", {}, "Digital"), el("div", { class: "body", style: "height:auto;flex:1;min-height:150px" }, d)));
+  }
+}
+
+/* mixer: values are linear, half of max = 0 dB, max = +6 dB */
+const unity = c => (c.max || 65536) / 2;
+const v2db = (v, c) => v <= 1 ? -60 : Math.max(-60, Math.min(6, 20 * Math.log10(v / unity(c))));
+const db2v = (d, c) => d <= -60 ? 0 : Math.min(c.max || 65536, Math.round(unity(c) * Math.pow(10, d / 20)));
+function fader(dbv, oninput, known = true) {
+  const lab = el("div", { class: "db" + (dbv > -60 ? " live" : "") }, !known ? "?" : dbv <= -60 ? "off" : dbv.toFixed(1) + " dB");
+  if (!known) lab.title = "Never set from this panel — the real level is unknown";
+  const sl = el("input", { type: "range", min: -60, max: 6, step: 0.5, value: dbv });
+  sl.oninput = () => { const d = +sl.value; lab.textContent = d <= -60 ? "off" : d.toFixed(1) + " dB";
+    lab.classList.toggle("live", d > -60); oninput(d); };
+  sl.ondblclick = () => { sl.value = 0; sl.oninput(); };
+  sl.title = "Double-click for 0 dB";
+  return [sl, lab];
+}
+function muteBtn(key, state, onchange) {
+  const b = el("button", { class: "btn mbtn" + (UI.mutes[key] ? " on" : ""), title: "Mute" }, "M");
+  b.onclick = () => {
+    if (UI.mutes[key]) delete UI.mutes[key]; else UI.mutes[key] = state();
+    b.classList.toggle("on", !!UI.mutes[key]); b.blur(); saveUi(); onchange();
+  };
+  return b;
+}
+function showTab(t) {
+  for (const b of $("#tabs").children) b.classList.toggle("on", b.dataset.t === t);
+  for (const p of document.querySelectorAll(".tabpane")) p.classList.toggle("on", p.id === "t-" + t);
+}
+function feedbackWarning() {
+  const open = ["AN1", "AN2"].filter(n => ["AN1", "AN2"].some(o => {
+    const c = C[`Mic-${n}-${o} Playback Volume`]; return c && c.values[0] > 1; }));
+  const w = $("#fbwarn"); w.replaceChildren();
+  if (open.length) w.append(el("div", { class: "warn" },
+    `Microphone ${open.join(" and ")} is being sent to Main out 1/2. If loudspeakers are connected there and turned up, this can feed back.`));
+}
+function buildMix() {
+  const sel = $("#outsel"); sel.replaceChildren();
+  PAIRNAMES.forEach((n, k) => {
+    if (!C[`PCM-${OUTS[2 * k]}-${OUTS[2 * k]} Playback Volume`]) return;
+    sel.append(el("button", { class: k === outPair ? "on" : "", onclick: () => { outPair = k; buildMix(); } }, n));
+  });
+  const w = $("#mixrows"); w.replaceChildren(); feedbackWarning();
+  const oL = OUTS[2 * outPair], oR = OUTS[2 * outPair + 1];
+  if (!sel.children.length) { w.append(el("p", { class: "note" }, S && S.device ? "This device exposes no routing mixer." : "Connect the Babyface to see its mixer.")); return; }
+  w.append(el("div", { class: "mixhead" }, "Inputs → " + PAIRNAMES[outPair]));
+  INS.forEach((inp, i) => {
+    const pfx = i < 2 ? "Mic" : "Line", key = `i${i}>${outPair}`;
+    const nL = `${pfx}-${inp}-${oL} Playback Volume`, nR = `${pfx}-${inp}-${oR} Playback Volume`;
+    const cL = C[nL], cR = C[nR]; if (!cL || !cR) return;
+    const l = cL.values[0], r = cR.values[0], top = Math.max(l, r), m = UI.mutes[key];
+    let pan = m ? m.pan : top > 1 ? (l >= r ? -(1 - r / l) : 1 - l / r) : (i < 2 ? (i ? 1 : -1) : 0);
+    let lvl = m ? m.lvl : v2db(top, cL);
+    const send = () => {
+      if (UI.mutes[key]) { UI.mutes[key] = { lvl, pan }; saveUi(); setCtl(nL, [0]); setCtl(nR, [0]); }
+      else { const v = db2v(lvl, cL);
+        setCtl(nL, [Math.round(v * Math.min(1, 1 - pan))]); setCtl(nR, [Math.round(v * Math.min(1, 1 + pan))]); }
+      feedbackWarning(); buildMatrix();
+    };
+    const [sl, lab] = fader(lvl, d => { lvl = d; send(); }, cL.known || !!m);
+    const ps = el("input", { type: "range", min: -1, max: 1, step: 0.05, value: pan, title: "Pan — double-click to centre" });
+    ps.oninput = () => { pan = +ps.value; send(); };
+    ps.ondblclick = () => { ps.value = 0; pan = 0; send(); };
+    w.append(el("div", { class: "mixrow" }, el("div", { class: "n" }, inp), muteBtn(key, () => ({ lvl, pan }), send), sl, lab, ps));
+  });
+  w.append(el("div", { class: "mixhead" }, "Computer playback → " + PAIRNAMES[outPair]));
+  PAIRNAMES.forEach((n, k) => {
+    const nL = `PCM-${OUTS[2 * k]}-${oL} Playback Volume`, nR = `PCM-${OUTS[2 * k + 1]}-${oR} Playback Volume`;
+    const cL = C[nL], cR = C[nR]; if (!cL || !cR) return;
+    const key = `p${k}>${outPair}`, m = UI.mutes[key];
+    let lvl = m ? m.lvl : v2db(Math.max(cL.values[0], cR.values[0]), cL);
+    const send = () => {
+      if (UI.mutes[key]) { UI.mutes[key] = { lvl }; saveUi(); }
+      const v = UI.mutes[key] ? 0 : db2v(lvl, cL);
+      setCtl(nL, [v]); setCtl(nR, [v]); buildMatrix();
+    };
+    const [sl, lab] = fader(lvl, d => { lvl = d; send(); }, cL.known || !!m);
+    w.append(el("div", { class: "mixrow" }, el("div", { class: "n", title: n }, `PCM ${2 * k + 1}/${2 * k + 2}`),
+      muteBtn(key, () => ({ lvl }), send), sl, lab, el("div", { class: "note" }, k === outPair ? "this output" : "")));
+  });
+}
+function buildMatrix() {
+  const w = $("#matrix"); w.replaceChildren();
+  const cols = PAIRNAMES.map((n, k) => k).filter(k => C[`PCM-${OUTS[2 * k]}-${OUTS[2 * k]} Playback Volume`]);
+  if (!cols.length) { w.append(el("p", { class: "note" }, "Connect the Babyface to see its routing.")); return; }
+  const t = el("table", { class: "matrix" });
+  t.append(el("tr", {}, el("th", {}, ""), ...cols.map(k => el("th", {}, ["Main", "Phones", "AS 1/2", "ADAT 3/4", "ADAT 5/6", "ADAT 7/8"][k]))));
+  const cell = (key, names, k) => {
+    const cs = names.map(n => C[n]).filter(Boolean), v = Math.max(0, ...cs.map(c => c.values[0])), m = UI.mutes[key];
+    const live = v > 1, known = cs.every(c => c.known);
+    return el("td", { class: m ? "muted" : live ? "live" : "", title: "Open this output's mix",
+      onclick: () => { outPair = k; buildMix(); showTab("mix"); } },
+      m ? "M" : live ? v2db(v, cs[0]).toFixed(0) : known ? "" : "?");
+  };
+  INS.forEach((inp, i) => {
+    const pfx = i < 2 ? "Mic" : "Line";
+    if (!C[`${pfx}-${inp}-AN1 Playback Volume`]) return;
+    t.append(el("tr", {}, el("td", {}, inp), ...cols.map(k => cell(`i${i}>${k}`,
+      [`${pfx}-${inp}-${OUTS[2 * k]} Playback Volume`, `${pfx}-${inp}-${OUTS[2 * k + 1]} Playback Volume`], k))));
+  });
+  PAIRNAMES.forEach((n, j) => {
+    if (!C[`PCM-${OUTS[2 * j]}-AN1 Playback Volume`]) return;
+    t.append(el("tr", {}, el("td", {}, `PCM ${2 * j + 1}/${2 * j + 2}`), ...cols.map(k => cell(`p${j}>${k}`,
+      [`PCM-${OUTS[2 * j]}-${OUTS[2 * k]} Playback Volume`, `PCM-${OUTS[2 * j + 1]}-${OUTS[2 * k + 1]} Playback Volume`], k))));
+  });
+  w.append(t);
+}
+function buildOut() {
+  const w = $("#outrows"); w.replaceChildren();
+  PAIRNAMES.forEach((n, k) => {
+    const cL = C["Main-Out " + OUTS[2 * k]], cR = C["Main-Out " + OUTS[2 * k + 1]]; if (!cL || !cR) return;
+    const o = UI.outs[k] || { lvl: v2db(Math.max(cL.values[0], cR.values[0]), cL), mute: false, dim: false };
+    const apply = () => {
+      UI.outs[k] = o; saveUi();
+      const v = o.mute ? 0 : db2v(Math.max(-60, o.lvl - (o.dim ? 20 : 0)), cL);
+      setCtl(cL.name, [v]); setCtl(cR.name, [v]);
+    };
+    const [sl, lab] = fader(o.lvl, d => { o.lvl = d; apply(); }, cL.known);
+    const btn = (prop, text, title) => { const b = el("button", { class: "btn small" + (o[prop] ? " on" + (prop === "mute" ? " red" : "") : ""), title }, text);
+      b.onclick = () => { o[prop] = !o[prop]; b.className = "btn small" + (o[prop] ? " on" + (prop === "mute" ? " red" : "") : ""); b.blur(); apply(); };
+      return b; };
+    w.append(el("div", { class: "mixrow", style: "grid-template-columns:140px minmax(0,1fr) 58px auto auto" }, el("div", { class: "n" }, n), sl, lab,
+      btn("dim", "Dim", "Lower this output by 20 dB"), btn("mute", "Mute", "Silence this output")));
+  });
+  w.append(el("p", { class: "note" }, w.children.length
+    ? "Overall level of each hardware output; 0 dB is unity. A “?” means the level has never been set from this panel, so the real level is unknown — bring it up gently the first time, as loudspeakers may be connected."
+    : "No output level controls available."));
+}
+const FRIENDLY = {
+  "Sample Clock Source": ["Clock source", "AutoSync follows a valid digital input and otherwise uses the internal clock."],
+  "IEC958 Switch": ["Optical output sends S/PDIF", "Off: the optical output carries ADAT."],
+  "IEC958 Pro Mask": ["S/PDIF professional status", "Marks the S/PDIF output as Professional rather than Consumer."],
+  "IEC958 Emphasis": ["S/PDIF emphasis flag", "Normally off."],
+};
+function buildClock() {
+  const w = $("#clockrows"); w.replaceChildren();
+  const handled = n => /Playback Volume$|^Main-Out |^(Mic|Line)-\w+ (Gain|48V|PAD|Sens\.)$/.test(n);
+  const list = Object.values(C).filter(c => c.rw && !handled(c.name))
+    .sort((a, b) => (a.name in FRIENDLY ? 0 : 1) - (b.name in FRIENDLY ? 0 : 1) || a.numid - b.numid);
+  for (const c of list) {
+    const f = FRIENDLY[c.name] || [c.name, ""];
+    let ctl;
+    if (c.type === "BOOLEAN") ctl = toggleBtn(c.name, c.values[0] ? "On" : "Off"), ctl.addEventListener("click", () => ctl.textContent = C[c.name].values[0] ? "On" : "Off");
+    else if (c.type === "ENUMERATED") {
+      ctl = el("div", { class: "seg" });
+      c.items.forEach((it, k) => ctl.append(el("button", { class: c.values[0] === k ? "on" : "",
+        onclick: () => { setCtl(c.name, [k]); [...ctl.children].forEach((x, j) => x.classList.toggle("on", j === k)); } }, it)));
+    } else if (c.type === "INTEGER" && c.values.length === 1) {
+      ctl = el("input", { type: "range", min: c.min, max: c.max, value: c.values[0], style: "width:180px" });
+      ctl.oninput = () => setCtl(c.name, [+ctl.value]);
+    } else continue;
+    w.append(el("div", { class: "row" }, el("div", { class: "t" }, f[0], el("small", {}, f[1] || c.name)), ctl));
+  }
+  if (!w.children.length) w.append(el("p", { class: "note" }, "Connect the Babyface to see these settings."));
+}
+function renderPresets() {
+  const w = $("#presets"); w.replaceChildren();
+  if (!S.presets.length) w.append(el("div", { class: "note" }, "No saved setups yet."));
+  for (const n of S.presets) w.append(el("div", { class: "row" }, el("div", { class: "t" }, n),
+    el("div", { style: "display:flex;gap:6px" },
+      el("button", { class: "btn small", onclick: async () => {
+        if (!confirm(`Apply “${n}”?\n\nThis sends every stored setting to the Babyface, including phantom power and monitor/output levels.`)) return;
+        const r = await api("/api/preset/recall", { name: n });
+        if (r) { toast(r.sent ? `Applied ${r.count} settings` : "Loaded — it will be sent when the Babyface is connected", true); loadControls(true); } } }, "Apply"),
+      el("button", { class: "btn small", onclick: () => confirm(`Delete the setup “${n}”?`) && api("/api/preset/delete", { name: n }) }, "Delete"))));
+}
+
+/* ---------- wiring ---------- */
+const rec = cmd => api("/api/record/" + cmd, {});
+$("#b-rec").onclick = e => { rec("start"); e.currentTarget.blur(); };
+$("#b-retake").onclick = e => { rec("retake"); e.currentTarget.blur(); };
+$("#b-stop").onclick = e => { rec("stop"); e.currentTarget.blur(); };
+$("#b-discard").onclick = e => { rec("discard"); e.currentTarget.blur(); };
+$("#rate").onchange = e => api("/api/config", { rate: +e.target.value });
+$("#outdir").onchange = async e => { if (!await api("/api/config", { outdir: e.target.value })) e.target.value = S.outdir; };
+$("#prefix").onchange = e => api("/api/config", { prefix: e.target.value });
+$("#monitor").onclick = () => api("/api/config", { monitor: !S.config.monitor });
+$("#psave").onclick = async () => {
+  const name = $("#pname").value.trim(); if (!name) return toast("Give the setup a name first.");
+  if (S.presets.includes(name) && !confirm(`Replace the existing setup “${name}”?`)) return;
+  if (await api("/api/preset/save", { name })) { $("#pname").value = ""; toast("Setup saved", true); }
+};
+$("#tabs").onclick = e => { if (e.target.dataset.t) showTab(e.target.dataset.t); };
+$("#preroll").onchange = e => api("/api/config", { preroll: +e.target.value });
+$("#autosend").onclick = () => api("/api/config", { autosend: !S.config.autosend });
+addEventListener("keydown", e => {
+  const t = e.target, typing = (t.tagName === "INPUT" && t.type === "text") || t.tagName === "SELECT" || t.tagName === "TEXTAREA";
+  if (typing || e.repeat || e.ctrlKey || e.altKey || e.metaKey || !F) return;
+  if (e.code === "Space") { e.preventDefault(); if (t.tagName === "BUTTON") t.blur(); rec(F.r ? "retake" : "start"); }
+  else if (e.key === "Enter" && F.r && t.tagName !== "BUTTON") { e.preventDefault(); rec("stop"); }
+});
+addEventListener("keyup", e => { if (e.code === "Space" && e.target.tagName === "BUTTON") e.preventDefault(); });
+addEventListener("beforeunload", e => { if (F && F.r) { e.preventDefault(); e.returnValue = ""; } });
+$("#mode").onclick = e => { if (e.target.dataset.m) setMode(e.target.dataset.m); };
+$("#toadv").onclick = e => { e.preventDefault(); setMode("advanced"); };
+document.body.className = MODE;
+for (const b of $("#mode").children) b.classList.toggle("on", b.dataset.m === MODE);
+loadState().then(connect);
+</script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+state.json
+state-demo.json
+*.tmp
+demo-recordings/
+__pycache__/
+.claude/
