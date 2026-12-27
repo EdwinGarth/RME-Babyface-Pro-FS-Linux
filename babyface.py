@@ -62,7 +62,7 @@ def channel_names(nch):
 # ---------------------------------------------------------------- settings
 
 class Store:
-    """Settings, take metadata and presets, persisted to state.json."""
+    """Settings and presets, persisted to state.json."""
 
     def __init__(self, path=STATE_FILE):
         self.path = path
@@ -77,7 +77,6 @@ class Store:
                 "preroll": 0,
                 "autosend": False,
             },
-            "meta": {},
             "presets": {},
             "desired": {},   # every device setting made from this panel, by control name
             "ui": {},        # interface-side mixer state (mutes, dim, ...)
@@ -435,7 +434,8 @@ class DemoBackend:
                 c["values"] = [v]
 
     def gain(self, ch):
-        return 10 ** ((next(c for c in self.ctls if c["name"] == f"Mic-AN{ch + 1} Gain")["values"][0] - 30) / 20)
+        val = {c["name"]: c["values"][0] for c in self.ctls if c["name"].startswith("Mic-AN") and c["name"][8:] in ("Gain", "PAD")}
+        return 10 ** ((val[f"Mic-AN{ch + 1} Gain"] - (11 if val[f"Mic-AN{ch + 1} PAD"] else 0) - 30) / 20)
 
 
 class DemoCapture:
@@ -663,6 +663,7 @@ class Engine(threading.Thread):
         self.peaks = []
         self.xruns = 0
         self.take = None
+        self.last = None        # the recording made most recently in this session, if kept
         self.cmds = queue.Queue()
         self.restart = threading.Event()
         self.ring = collections.deque()
@@ -716,11 +717,7 @@ class Engine(threading.Thread):
         try:
             t.w.close()
             if keep and t.frames:
-                with self.store.lock:
-                    self.store.d["meta"][t.path.name] = {
-                        "peak": round(t.peak, 6), "clips": t.clips,
-                        "channels": [channel_names(self.nch)[c] for c in t.chans]}
-                self.store.save()
+                self.last = {"path": t.path, "dur": t.frames / t.rate, "clips": t.clips}
             else:
                 discard(t.path)
         except OSError as e:
@@ -906,37 +903,32 @@ def discard(path):
     path.rename(dest)
 
 
-_wav_cache = {}
+_shape_cache = {}
 
 
-def list_takes(outdir, meta, skip=None):
-    takes = []
-    try:
-        files = [p for p in outdir.iterdir() if p.suffix.lower() == ".wav" and p.is_file()]
-    except OSError:
-        return takes
-    for p in files:
-        if p.name == skip:
-            continue
-        st = p.stat()
-        key = (str(p), st.st_size, st.st_mtime)
-        info = _wav_cache.get(key)
-        if info is None:
-            try:
-                with wave.open(str(p), "rb") as w:
-                    info = (w.getnframes() / w.getframerate(), w.getnchannels(),
-                            w.getframerate(), w.getsampwidth() * 8)
-            except Exception:
-                info = (None, None, None, None)
-            _wav_cache[key] = info
-        takes.append({"name": p.name, "size": st.st_size, "mtime": st.st_mtime,
-                      "dur": info[0], "nch": info[1], "rate": info[2], "bits": info[3],
-                      **meta.get(p.name, {})})
-    takes.sort(key=lambda t: t["mtime"], reverse=True)
-    return takes
+def take_shape(path, n=240):
+    """How loud a recording is along its length: n peaks from 0 to 1, for drawing.
+    Looks at up to 4096 frames for each, so a long take is as quick as a short one."""
+    st = path.stat()
+    key = (str(path), st.st_size, st.st_mtime)
+    if key not in _shape_cache:
+        out = []
+        with wave.open(str(path), "rb") as w:
+            total, nch, width = w.getnframes(), w.getnchannels(), w.getsampwidth()
+            if width not in (2, 3, 4):
+                raise ValueError("cannot draw this kind of file")
+            n = min(n, total)
+            for i in range(n):
+                a, b = total * i // n, total * (i + 1) // n
+                w.setpos(a)
+                raw = w.readframes(min(b - a, 4096))
+                top = bytearray(2 * (len(raw) // width))    # the top 16 bits of each sample
+                top[0::2], top[1::2] = raw[width - 2::width], raw[width - 1::width]
+                v = array.array("h", bytes(top))
+                out.append(round(max(max(v), -min(v)) / 32767, 3) if v else 0)
+        _shape_cache[key] = out
+    return _shape_cache[key]
 
-
-# ---------------------------------------------------------------- HTTP
 
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
@@ -968,11 +960,8 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def _take_path(self, name):
-        name = os.path.basename(name)
-        if not name.lower().endswith(".wav") or name.startswith("."):
-            return None
-        p = self.store.outdir() / name
-        return p if p.is_file() else None
+        last = self.engine.last
+        return last["path"] if last and last["path"].name == name and last["path"].is_file() else None
 
     # -- GET
     def do_GET(self):
@@ -991,6 +980,12 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(500, {"error": str(e)})
         if path == "/api/events":
             return self.events()
+        if path.startswith("/api/shape/"):
+            p = self._take_path(unquote(path[11:]))
+            try:
+                return self._send(200, {"shape": take_shape(p)}) if p else self._send(404, {"error": "no such take"})
+            except (OSError, EOFError, ValueError, wave.Error) as e:
+                return self._send(400, {"error": str(e)})
         if path.startswith("/takes/"):
             return self.serve_take(unquote(path[7:]))
         self._send(404, {"error": "not found"})
@@ -1009,7 +1004,8 @@ class Handler(BaseHTTPRequestHandler):
             want = desired.get(ckey(c))
             c["known"] = want is not None and len(want) == len(c["values"])
             if c["known"]:
-                if not same(c, want):
+                c["sent"] = same(c, want)
+                if not c["sent"]:
                     pending += 1
                 c["values"] = want
         return {"controls": ctls, "pending": pending, "remembered": len(desired),
@@ -1023,16 +1019,13 @@ class Handler(BaseHTTPRequestHandler):
             disk = {"free": du.free, "total": du.total}
         except OSError:
             disk = None
-        try:
-            ndisc = sum(1 for p in (outdir / "discarded").iterdir() if p.suffix.lower() == ".wav")
-        except OSError:
-            ndisc = 0
+        last = e.last if e.last and e.last["path"].is_file() else None
         return {
             "device": e.dev, "demo": self.backend.demo, "status": e.status, "error": e.error,
             "rates": {str(r): c[0] for r, c in sorted(e.caps.items())},
             "rate": e.rate, "nch": e.nch, "chnames": channel_names(e.nch),
-            "config": s.cfg, "outdir": str(outdir), "disk": disk, "discarded": ndisc,
-            "takes": list_takes(outdir, s.d["meta"], e.take.path.name if e.take else None),
+            "config": s.cfg, "outdir": str(outdir), "disk": disk,
+            "last": {"name": last["path"].name, "dur": last["dur"], "clips": last["clips"]} if last else None,
             "presets": sorted(s.d["presets"]), "rev": e.rev, "autosent": e.sent, "output": default_output(),
         }
 
@@ -1182,31 +1175,10 @@ class Handler(BaseHTTPRequestHandler):
             return {"ok": True}
         if path == "/api/config":
             return self.set_config(b)
-        if path == "/api/takes/delete":
-            p = self._take_path(b["name"])
-            if not p or (e.take and e.take.path == p):
-                raise ValueError("no such take")
-            discard(p)
-            with s.lock:
-                s.d["meta"].pop(p.name, None)
-            s.save()
-            e.bump(rev=True)
-            return {"ok": True}
-        if path == "/api/takes/rename":
-            p = self._take_path(b["name"])
-            new = re.sub(r"[^\w .()-]", "_", os.path.basename(str(b["new"]))).strip(" .")
-            if not p or not new or (e.take and e.take.path == p):
-                raise ValueError("cannot rename")
-            if not new.lower().endswith(".wav"):
-                new += ".wav"
-            dest = p.parent / new
-            if dest.exists():
-                raise ValueError("a take with that name already exists")
-            p.rename(dest)
-            with s.lock:
-                if p.name in s.d["meta"]:
-                    s.d["meta"][new] = s.d["meta"].pop(p.name)
-            s.save()
+        if path == "/api/last/discard":
+            last, e.last = e.last, None
+            if last and last["path"].is_file():
+                discard(last["path"])
             e.bump(rev=True)
             return {"ok": True}
         if path == "/api/preset/save":

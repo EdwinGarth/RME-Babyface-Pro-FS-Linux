@@ -11,20 +11,19 @@ Not affiliated with or endorsed by RME. *Babyface* and *TotalMix* are trademarks
 
 ## What it does
 
-**Simple view** (the default) — no audio jargon
-- Tells you in plain words whether both microphones are working, whether they match, and
-  whether the sound is too quiet, good, or distorting.
-- "Set the level for me": make your loudest sound for a few seconds and both mics are set
-  to the same, sensible level.
-- One slider for both mics, microphone power on/off, hear-yourself-in-headphones, and a
-  switch for very loud sources.
-- "Listen through the Babyface headphone socket" sends the mics to the Babyface's own headphone sockets
-  with no delay, and sets the Babyface's headphone volume, which otherwise may be at zero.
-- "Listen through the computer or Bluetooth headphones": plays the mics on whatever the computer uses for sound,
-  Bluetooth headphones included. It arrives late (about a quarter of a second over
-  Bluetooth, which is the headphones' own delay), and hearing your own voice that late is
-  disorienting, so it is for listening to someone or something else, not for hearing
-  yourself perform. Headphones only.
+**Simple view** (the default): one picture of where the sound goes
+- Sound leaves the two microphones, crosses the level picture and arrives at the record
+  button. Each microphone keeps its own colour throughout.
+- Drag the sound up or down to set the recording level. What you have just heard is redrawn
+  at the new level, so you can see whether it would have been too faint or crackled.
+- "Set it for me": make your loudest sound for 8 seconds and both mics are set.
+- Switches for microphone power and very loud sources. The lit side is how it is; a dashed
+  outline means the panel can't be sure. Anything that could do harm (power on, sound to the
+  computer's output) has to be held rather than clicked.
+- Hear the mics in headphones plugged into the Babyface (instant), or through the computer,
+  Bluetooth included (late; headphones only, as loudspeakers will howl). Two small traces show
+  what the mics hear and roughly when it reaches your ears.
+- One line says how things are, with a button that puts it right where there is one.
 - "All controls" switches to the full panel described below.
 
 **Recorder**
@@ -35,7 +34,8 @@ Not affiliated with or endorsed by RME. *Babyface* and *TotalMix* are trademarks
 - Pre-roll: optionally include the seconds before you pressed Record.
 - Meters with peak hold and clip memory on every input, and a phase-correlation meter
   for a stereo pair.
-- Take list with playback, rename, peak level and clip warnings.
+- After a recording you can play it back and see its shape, to check how it came out. Older
+  recordings are simply files in the folder you chose.
 
 **Device**
 - Mic gain, 48 V phantom power and pad; line gain and −10 dBV / +4 dBu sensitivity.

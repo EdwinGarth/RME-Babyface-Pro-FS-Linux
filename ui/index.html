@@ -88,18 +88,7 @@ kbd { font: 11px var(--mono); padding: 1px 5px; border: 1px solid #555c6b; borde
   background: var(--panel2); cursor: pointer; color: var(--muted); }
 .chip.on { background: var(--accent); border-color: var(--accent); color: #1a1405; font-weight: 600; }
 
-/* takes */
-.take { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto auto; gap: 4px 12px; align-items: center;
-  padding: 9px 0; border-top: 1px solid var(--line); }
-.take:first-child { border-top: 0; }
-.take .name { font: 13px var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.take .meta { font: 12px var(--mono); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.take .meta .clipped { color: var(--rec); font-weight: 600; }
 .play { width: 32px; height: 32px; border-radius: 50%; padding: 0; display: grid; place-items: center; font-size: 12px; }
-.take.playing .play { background: var(--accent); border-color: var(--accent); color: #1a1405; }
-.take .acts { display: flex; gap: 6px; }
-#player { width: 100%; margin-top: 10px; display: none; height: 34px; }
-#player.show { display: block; }
 
 /* input strips */
 .strips { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) auto; gap: 10px; }
@@ -169,29 +158,89 @@ table.matrix td:hover { outline: 1px solid var(--accent); }
 body.simple .adv { display: none !important; }
 body.advanced .simp { display: none !important; }
 .contents { display: contents; }
-#health { border-radius: 10px; padding: 14px 16px; background: var(--panel2); border: 1px solid var(--line); display: flex; gap: 14px; align-items: flex-start; }
-#health .lamp { width: 16px; height: 16px; border-radius: 50%; margin-top: 4px; flex: none; background: var(--muted); }
-#health.good .lamp { background: var(--ok); } #health.warn .lamp { background: var(--warn); } #health.bad .lamp { background: var(--rec); }
-#health.bad { border-color: var(--rec); } #health.warn { border-color: #6b5520; }
-#health b { display: block; font-size: 16px; font-weight: 600; } #health span { color: var(--muted); font-size: 13px; }
-.card { padding: 16px 0; border-top: 1px solid var(--line); }
-.card h3 { margin: 0 0 4px; font-size: 15px; font-weight: 600; }
-.card p { margin: 0 0 12px; color: var(--muted); font-size: 13px; }
-.card .acts { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-.btn.primary { background: var(--accent); border-color: var(--accent); color: #1a1405; font-weight: 600; }
-.btn.primary:hover:not(:disabled) { background: #f2c466; border-color: #f2c466; }
-.lvl { display: grid; grid-template-columns: auto minmax(0, 1fr) auto 44px; gap: 10px; align-items: center; margin-top: 12px; font-size: 12.5px; color: var(--muted); }
-.lvl output { font: 600 15px var(--mono); color: var(--text); text-align: right; }
-.state { font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 99px; background: var(--panel2); border: 1px solid var(--line); color: var(--muted); margin-left: 8px; }
-.state.on { background: #1d3a2c; border-color: #2a6b4b; color: #9be3bd; }
-#auto { position: fixed; inset: 0; background: rgba(8, 9, 11, .82); display: none; place-items: center; z-index: 8; }
-#auto.show { display: grid; }
-#auto .box { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 28px 32px; width: min(520px, 92vw); text-align: center; }
-#auto h3 { margin: 0 0 8px; font-size: 20px; } #auto p { color: var(--muted); margin: 0 0 18px; }
-#auto .count { font: 600 56px/1 var(--mono); margin: 6px 0 16px; }
 #toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #3a1d1f;
   border: 1px solid #6b2a2e; color: #ffd9d9; padding: 9px 16px; border-radius: 9px; display: none; max-width: 80vw; z-index: 9; }
 #toast.info { background: #1d3a2c; border-color: #2a6b4b; color: #d9ffe9; }
+
+/* ---------- Simple view: the path of the sound, drawn ---------- */
+:root { --m1: #e9b44c; --m2: #5fb4ff; }
+body.simple main { grid-template-columns: minmax(0, 1fr); max-width: 1320px; }
+#desk { display: grid; grid-template-columns: 196px minmax(0, 1fr) 216px; gap: 0 22px; padding: 20px 22px; }
+#desk.off .mics, #desk.off #flowbox, #desk.off .ears { opacity: .35; pointer-events: none; }
+#desk.live { border-color: var(--rec); box-shadow: 0 0 0 1px var(--rec) inset; }
+.mics { display: flex; flex-direction: column; justify-content: space-between; gap: 10px; margin-right: -22px; }
+.mic { display: block; width: 100%; height: auto; overflow: visible; }
+.mic text { font: 600 12px system-ui, sans-serif; fill: var(--muted); }
+.mic .cable, .mic .wave { fill: none; stroke: var(--c); stroke-width: 2.5; stroke-linecap: round; }
+.mic .wave { stroke-width: 2; opacity: 0; }
+.mic .body { fill: #2c313b; stroke: #4a5160; } .mic .head { fill: #1a1d23; stroke: var(--c); stroke-width: 2; }
+.mic .glow { fill: var(--c); opacity: 0; }
+.mic .bolt { fill: #ff9f1a; opacity: 0; } .mic.power .bolt { opacity: 1; }
+.pick { margin-right: 22px; }
+.pick > b { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 5px; }
+.sw { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--panel2); }
+.sw.unk { border-style: dashed; border-color: #7a8190; }
+.sw button { position: relative; overflow: hidden; background: none; border: 0; padding: 7px 8px; cursor: pointer; color: var(--muted); font-size: 12.5px; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+.sw button + button { border-left: 1px solid var(--line); }
+.sw button:hover { background: #2a2f39; color: var(--text); }
+.sw button.on { background: var(--accent); color: #1a1405; font-weight: 600; }
+.sw.power button.on:first-child { background: #ff9f1a; }
+.sw button svg { display: block; margin: 0 auto 2px; height: 18px; }
+.sw button > * { position: relative; }
+.holding::before { content: ""; position: absolute; inset: 0; background: rgba(255, 159, 26, .55); transform-origin: left; animation: fillup .7s linear both; }
+@keyframes fillup { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.nudge { animation: nudge 1.4s ease-in-out infinite; }
+@keyframes nudge { 50% { box-shadow: 0 0 0 4px rgba(255, 159, 26, .35); } }
+
+#flowbox { position: relative; min-width: 0; }
+#flow { display: block; width: 100%; height: 320px; border-radius: 10px; background: #0c0d10; cursor: ns-resize; touch-action: none; }
+#desk.live #flow { cursor: default; }
+#grip { position: absolute; left: 10px; width: 62px; height: 40px; margin-top: -20px; border-radius: 20px; background: var(--text); color: #14161a;
+  display: grid; place-items: center; font: 700 17px var(--mono); cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; box-shadow: 0 2px 10px rgba(0,0,0,.6); }
+#grip:active { cursor: grabbing; } #grip:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+#grip::before, #grip::after { content: ""; position: absolute; left: 50%; margin-left: -6px; border: 6px solid transparent; }
+#grip::before { top: -15px; border-bottom-color: var(--text); } #grip::after { bottom: -15px; border-top-color: var(--text); }
+#grip.unk { background: #14161a; color: var(--text); outline: 2px dashed var(--text); }
+#cue { position: absolute; inset: 0; display: none; place-content: center; text-align: center; pointer-events: none; text-shadow: 0 0 10px #000, 0 0 4px #000; }
+#cue.show { display: grid; } #cue b { font-size: 24px; } #cue i { font: 600 54px/1.1 var(--mono); }
+#say, #say.warn { margin: 0; padding: 0; background: none; border: 0; color: inherit; display: flex; align-items: center; gap: 11px; min-height: 54px; }
+#say .lamp { width: 14px; height: 14px; border-radius: 50%; background: var(--muted); flex: none; }
+#say.good .lamp { background: var(--ok); } #say.warn .lamp { background: var(--warn); } #say.bad .lamp { background: var(--rec); }
+#saytext { font-size: 16px; font-weight: 600; flex: 1; }
+
+.tape { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; }
+#bigrec { width: 136px; height: 136px; border-radius: 50%; border: 5px solid #3a404c; background: none; cursor: pointer; display: grid; place-items: center; padding: 0; }
+#bigrec i { width: 100px; height: 100px; border-radius: 50%; background: var(--rec); transition: all .18s; }
+#bigrec:hover:not(:disabled) { border-color: #6a7181; } #bigrec:disabled { opacity: .35; cursor: default; }
+.live #bigrec { border-color: var(--rec); } .live #bigrec i { width: 54px; height: 54px; border-radius: 10px; }
+#desktime { font: 600 34px/1 var(--mono); font-variant-numeric: tabular-nums; }
+.tape .under { font-size: 12.5px; color: var(--muted); min-height: 34px; display: flex; gap: 8px; align-items: center; }
+.tape kbd { margin-left: 3px; }
+
+.ears { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 6px; }
+@media (max-width: 860px) { .ears { grid-template-columns: 1fr; } }
+.ear { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 2px 18px; align-items: center; background: var(--panel2); border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; }
+.ear .cans { width: 96px; height: 84px; }
+.cans .band { fill: none; stroke: #4a5160; stroke-width: 5; stroke-linecap: round; } .cans .cup { fill: #333945; }
+.ear.on .band { stroke: #cfd3da; }
+.ear h3 { margin: 0; font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ear h3 small { font-weight: 400; color: var(--muted); font-size: 12.5px; }
+.lag { display: block; width: 100%; height: 34px; margin: 5px 0 7px; }
+.ear .line { display: flex; gap: 12px; align-items: center; min-height: 34px; } .ear .line .sw { flex: none; min-width: 104px; }
+.ear .line input { flex: 1; min-width: 60px; }
+.ear .split button { padding: 3px 9px; } .ear .split svg { height: 24px; margin: 0; }
+#tip { position: fixed; z-index: 10; display: none; background: #e8e5de; color: #14161a; font-size: 12.5px; padding: 5px 10px; border-radius: 7px; pointer-events: none; max-width: 260px; }
+
+/* the recording just made, drawn as its own sound */
+.shape { display: block; width: 100%; height: 40px; cursor: pointer; border-radius: 5px; }
+#last { display: grid; grid-template-columns: 34px auto minmax(0, 1fr) auto; gap: 14px; align-items: center; margin-bottom: 12px; }
+#last .note.bad { color: #ff9a9d; }
+.keepin { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 12.5px; }
+.keepin input { flex: 1; max-width: 460px; font: 12.5px var(--mono); }
+.sw.split button.on { background: #14161a; box-shadow: inset 0 0 0 2px var(--text); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #1a1405; font-weight: 600; }
+.btn.primary:hover:not(:disabled) { background: #f2c466; border-color: #f2c466; }
+@media (max-width: 860px) { #desk { grid-template-columns: minmax(0, 1fr); gap: 16px; } #flow { height: 260px; } .mics { flex-direction: row; flex-wrap: wrap; margin-right: 0; } .mic { width: 46%; max-width: 196px; } .pick { flex: 1 1 200px; margin-right: 0; } #desk > div:empty { display: none; } }
 </style>
 </head>
 <body>
@@ -199,7 +248,7 @@ body.advanced .simp { display: none !important; }
   <h1>Babyface</h1>
   <span class="pill"><span class="dot" id="devdot"></span><b id="devname">Looking for device…</b></span>
   <span class="pill" id="demopill" style="display:none;background:#5b3fa8;border-color:#5b3fa8;color:#fff;font-weight:700;letter-spacing:.08em">SIMULATION — NO REAL DEVICE</span>
-  <span class="pill">Sample rate
+  <span class="pill adv">Sample rate
     <select id="rate" title="Sample rate (restarts the input stream)"></select></span>
   <span class="pill" id="xr" title="Dropped audio blocks since the stream started">Dropouts <b id="xruns">0</b></span>
   <span class="spacer"></span>
@@ -210,8 +259,34 @@ body.advanced .simp { display: none !important; }
 <div id="sync"></div>
 
 <main>
+  <section id="desk" class="simp" aria-label="Your microphones">
+    <div class="mics">
+      <svg class="mic" id="mic0" viewBox="0 0 196 64" style="--c:var(--m1)" role="img" aria-label="Mic 1"></svg>
+      <svg class="mic" id="mic1" viewBox="0 0 196 64" style="--c:var(--m2)" role="img" aria-label="Mic 2"></svg>
+      <div class="pick" id="powerpick"><b>Mic power</b><div class="sw power" id="power"></div></div>
+      <div class="pick" id="loudpick"><b>Sound source</b><div class="sw" id="loud"></div></div>
+    </div>
+    <div id="flowbox">
+      <canvas id="flow"></canvas>
+      <div id="grip" role="slider" tabindex="0" aria-label="Recording level" aria-valuemin="0" aria-valuemax="65"></div>
+      <div id="cue"><b></b><i></i></div>
+    </div>
+    <div class="tape">
+      <button id="bigrec" aria-label="Record"><i></i></button>
+      <div id="desktime">0:00:00</div>
+      <div class="under" id="tapeidle"><span><kbd>Space</kbd> record</span></div>
+      <div class="under" id="tapelive"><button class="btn small" id="d-again" data-tip="Set this take aside, start again">Again <kbd>Space</kbd></button><button class="btn small" id="d-drop" data-tip="Stop, and set this take aside">Discard</button></div>
+    </div>
+    <div></div>
+    <div id="say"><i class="lamp"></i><span id="saytext" role="status"></span><button class="btn" id="sayact"></button><button class="btn primary" id="fit">Set it for me</button></div>
+    <div></div>
+    <div class="ears">
+      <div class="ear" id="ear0"></div>
+      <div class="ear" id="ear1"></div>
+    </div>
+  </section>
   <div class="col">
-    <section id="recorder">
+    <section id="recorder" class="adv">
       <div class="rec-top">
         <div>
           <div id="recstate"><span class="dot"></span><span id="recstatetxt">READY</span></div>
@@ -247,23 +322,14 @@ body.advanced .simp { display: none !important; }
       </div>
     </section>
 
-    <section>
-      <h2>Takes <span class="note" id="takecount" style="text-transform:none;letter-spacing:0"></span></h2>
-      <div id="takes"></div>
-      <audio id="player" controls preload="none"></audio>
-      <div class="note" id="discnote" style="margin-top:10px"></div>
+    <section id="after">
+      <div id="last"></div>
+      <audio id="player" preload="none"></audio>
+      <div class="keepin simp"><label for="outdir2">Saved in</label><input type="text" id="outdir2" spellcheck="false"></div>
     </section>
   </div>
 
   <div class="col">
-    <section class="simp">
-      <h2>Your microphones</h2>
-      <div id="health"><i class="lamp"></i><div><b id="healthhead">Listening…</b><span id="healthtext"></span></div></div>
-      <div id="simplebody"></div>
-      <p class="note" style="margin:14px 0 0">This view looks after the two microphone sockets (1 and 2). For everything else —
-        the other inputs, routing, outputs, digital settings — switch to <a href="#" id="toadv" style="color:var(--accent)">All controls</a>.</p>
-    </section>
-
     <section class="adv">
       <h2>Inputs</h2>
       <div class="strips" id="strips"></div>
@@ -317,10 +383,7 @@ body.advanced .simp { display: none !important; }
     </section>
   </div>
 </main>
-<div id="auto"><div class="box">
-  <h3 id="autohead"></h3><p id="autotext"></p><div class="count" id="autocount"></div>
-  <div class="bigmeters" id="autometers" style="margin:0 0 18px"></div>
-  <button class="btn" id="autocancel">Cancel</button></div></div>
+<div id="tip"></div>
 <div id="toast"></div>
 
 <script>
@@ -407,193 +470,338 @@ function feedMeters(p) {
     if (v >= 0.999999) m.clip = true;
   }
 }
-/* ---------- Simple view ---------- */
+/* ---------- Simple view ----------
+   One picture instead of paragraphs: the sound leaves the microphones on the left, crosses the level
+   picture and arrives at the record button, with the two ways of hearing it underneath.
+   Everything that can surprise (power to the mics, sound to loudspeakers) has to be held, not clicked. */
 let MODE = localStorage.getItem("bf-mode") || "simple";
 const simple = () => MODE === "simple";
 const micName = (c, names) => simple() && c < 2 ? "Mic " + (c + 1) : names[c];
-const hist = [];                      // recent peaks of mic 1 and 2, in dB, for the plain-language check
-function health() {
-  const box = $("#health"); if (!box || !F) return;
-  const set = (cls, head, text) => { box.className = cls; if ($("#healthhead").textContent !== head) $("#healthhead").textContent = head;
-    if ($("#healthtext").textContent !== text) $("#healthtext").textContent = text; };
-  if (F.s === "disconnected") return set("", "The Babyface isn't connected", "Plug it in and it will appear here by itself.");
-  if (F.s === "standby") return set("", "Not listening", "Live meters are switched off (in All controls), so the mics are only checked while recording.");
-  if (F.s !== "running" || F.p.length < 2) return set("warn", "Can't hear the microphones right now", F.e || "");
-  hist.push([db(F.p[0]), db(F.p[1])]); if (hist.length > 100) hist.shift();   // about 5 seconds
-  const m1 = Math.max(...hist.map(h => h[0])), m2 = Math.max(...hist.map(h => h[1])), top = Math.max(m1, m2);
-  const both = hist.filter(h => Math.max(h[0], h[1]) > -55);
-  const gap = both.length > 10 ? both.reduce((a, h) => a + h[1] - h[0], 0) / both.length : 0;
-  if (top >= -0.1) return set("bad", "Too loud — it's distorting", "The sound is hitting the ceiling and will crackle on the recording. Turn the recording level down, or press “Set the level for me”.");
-  if (top < -60) return set("", "Hearing almost nothing", "Make some sound. If the bars still don't move, the microphones may need power (below) or may not be plugged in.");
-  if (Math.abs(gap) > 10) { const q = gap > 0 ? 1 : 2;
-    return set("warn", `Mic ${q} is much quieter than Mic ${3 - q}`, "If both are about the same distance from the sound, they should read alike. Press “Make both mics the same”, or “Set the level for me”."); }
-  if (F.c != null && corrS < -0.3) return set("warn", "The two mics are working against each other", "They are picking up the sound in opposite directions, which makes it thin when the two are combined. Check that both mics face the same way and are wired the same.");
-  if (top > -5) return set("warn", "Loud — close to distorting", "It's fine at this moment, but anything louder will crackle. Turning the level down a little is safer.");
-  if (top < -35) return set("good", "Both mics are working — the sound is quiet", "Fine if this is a quiet moment. If this is as loud as it gets, turn the recording level up or press “Set the level for me”.");
-  return set("good", "Both mics are working and the level is good", "Loud enough to be clear, with room to spare before it distorts.");
-}
+const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function flushNow(force) {
   if (!pending.size) return;
   const sets = [...pending].map(([numid, values]) => ({ numid, values })); pending.clear();
   await api("/api/control", force ? { sets, force: true } : { sets });
 }
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-function setBothGains(v) { v = Math.max(0, Math.min(65, Math.round(v))); setCtl("Mic-AN1 Gain", [v]); setCtl("Mic-AN2 Gain", [v]); C["Mic-AN1 Gain"].known = C["Mic-AN2 Gain"].known = true; return v; }
-function buildSimple() {
-  const w = $("#simplebody"); w.replaceChildren();
-  const g1 = C["Mic-AN1 Gain"], g2 = C["Mic-AN2 Gain"];
-  if (!g1 || !g2) { w.append(el("div", { class: "card" }, el("p", {}, S && S.device
-    ? "This computer's Linux version doesn't offer level control for the Babyface, so only recording is available here."
-    : "Connect the Babyface to set up your microphones."))); return; }
-  const card = (title, state, text, ...kids) => { const c = el("div", { class: "card" },
-    el("h3", {}, title, state ? el("span", { class: "state" + (state[1] ? " on" : "") }, state[0]) : null), el("p", {}, text), ...kids); w.append(c); return c; };
-
-  /* level */
-  const known = g1.known && g2.known, same = known && g1.values[0] === g2.values[0];
-  const out = el("output", {}, known && same ? String(g1.values[0]) : "–");
-  const sl = el("input", { type: "range", min: 0, max: 65, step: 1, value: known ? Math.min(g1.values[0], g2.values[0]) : 30 });
-  sl.oninput = () => { out.textContent = setBothGains(+sl.value); sl.dataset.moved = 1; };
-  sl.onchange = () => buildSimple();
-  const acts = el("div", { class: "acts" }, el("button", { class: "btn primary", onclick: autoLevel }, "Set the level for me"));
-  if (known && !same) acts.append(el("button", { class: "btn", onclick: () => { setBothGains(Math.min(g1.values[0], g2.values[0])); buildSimple(); toast("Both mics are now at the same level", true); } }, "Make both mics the same"));
-  card("Recording level", known ? (same ? ["Both mics the same", true] : ["Mics set differently", false]) : ["Not set yet", false],
-    !known ? "The panel doesn't know how the mics are set at the moment. Press the button, make your loudest sound, and it will set both mics to the same, sensible level."
-      : same ? "How strongly the microphones are picked up. Both are kept the same. Too low and the recording is faint and hissy; too high and loud moments crackle."
-      : `Mic 1 is at ${g1.values[0]} and Mic 2 at ${g2.values[0]}, so one will record louder than the other.`,
-    acts, el("div", { class: "lvl" }, "Quieter", sl, "Louder", out));
-
-  /* power */
-  const p1 = C["Mic-AN1 48V"], p2 = C["Mic-AN2 48V"];
-  if (p1 && p2) {
-    const pk = p1.known && p2.known, on = pk && p1.values[0] && p2.values[0];
-    const setP = async v => {
-      if (v && !confirm("Switch microphone power on for both mics?\n\nRight for studio (condenser) microphones. Leave it off for anything else plugged into those sockets, and never use it with ribbon microphones.")) return;
-      if (!v && !(pk && (p1.values[0] || p2.values[0]))) {
-        if (!confirm("The panel can't tell whether power is on right now. To be certain it ends up off, it has to switch it on for an instant first.\n\n(If there is no orange light at the bottom of the Babyface's first two meters, power is already off and you can cancel.)\n\nGo ahead?")) return;
-        setCtl(p1.name, [true]); setCtl(p2.name, [true]); await flushNow(); await sleep(400);
-      }
-      setCtl(p1.name, [v]); setCtl(p2.name, [v]); p1.known = p2.known = true; await flushNow(); buildSimple();
-    };
-    card("Microphone power", pk ? [on ? "On" : p1.values[0] || p2.values[0] ? "On for one mic only" : "Off", !!on] : ["Not sure", false],
-      "Most studio microphones (condensers) only work when the Babyface sends them power, also called “phantom power” or “48V”. Stage-style dynamic mics don't need it. If a mic is silent, this is the first thing to check."
-        + (pk ? " The Babyface shows it too: an orange light at the bottom of its first two meters."
-              : " The panel can't read this from the device, so it shows “Not sure” until you choose here. The Babyface itself can tell you, though: an orange light at the bottom of its first two meters means power is on."),
-      el("div", { class: "acts" }, el("button", { class: "btn" + (on ? " on" : ""), onclick: () => setP(true) }, "Power on"),
-        el("button", { class: "btn", onclick: () => setP(false) }, "Power off")));
-  }
-
-  /* hear yourself */
-  const names = { ll: "Mic-AN1-PH3 Playback Volume", lr: "Mic-AN1-PH4 Playback Volume", rl: "Mic-AN2-PH3 Playback Volume", rr: "Mic-AN2-PH4 Playback Volume" };
-  if (Object.values(names).every(n => C[n])) {
-    const v = k => C[names[k]].values[0], hk = Object.values(names).every(n => C[n].known);
-    const on = Math.max(v("ll"), v("lr"), v("rl"), v("rr")) > 1, wide = !(v("lr") > 1 || v("rl") > 1);
-    /* The route alone is not enough: the Babyface's own headphone volume has to be up as well, and the
-       panel cannot read it (changing a mic gain can also upset it until it is sent again).  So this card
-       owns that volume too, starts it quiet, and "On" sends route and volume in a way that always reaches
-       the device. */
-    const hL = C["Main-Out PH3"], hR = C["Main-Out PH4"], hasVol = !!(hL && hR);
-    const volKnown = hasVol && !!UI.outs[1];
-    let vol = volKnown ? Math.min(0, UI.outs[1].lvl) : -24;
-    const setVol = () => { if (!hasVol) return;
-      const o = UI.outs[1] = { dim: false, ...(UI.outs[1] || {}), lvl: vol, mute: false }; saveUi();
-      const x = db2v(Math.max(-60, vol - (o.dim ? 20 : 0)), hL);
-      setCtl(hL.name, [x]); setCtl(hR.name, [x]); hL.known = hR.known = true; };
-    const turnOn = async isWide => { apply(true, isWide); setVol(); await flushNow(true); buildSimple(); };
-    const lvl = 0;
-    const apply = (isOn, isWide) => { const x = isOn ? db2v(lvl, C[names.ll]) : 0, y = isOn && !isWide ? x : 0;
-      setCtl(names.ll, [x]); setCtl(names.rr, [x]); setCtl(names.lr, [y]); setCtl(names.rl, [y]);
-      Object.values(names).forEach(n => C[n].known = true); delete UI.mutes["i0>1"]; delete UI.mutes["i1>1"]; saveUi(); };
-    const hs = el("input", { type: "range", min: -50, max: 0, step: 1, value: vol });
-    hs.oninput = () => { vol = +hs.value; setVol(); }; hs.onchange = () => buildSimple();
-    const bt = S && S.output && S.output.bluetooth;
-    card("Listen through the Babyface headphone socket", hk ? [on ? "On" : "Off", on] : ["Not sure", false],
-      "Only for headphones plugged into the Babyface with a cable (it has a large and a small headphone socket on its side). You hear the microphones with no delay. It does nothing for Bluetooth headphones or the computer's speakers"
-        + (bt ? `, which is where your computer's sound is going right now (${S.output.name}): for those, use the next switch instead.` : ": for those, use the next switch instead.")
-        + " Keep this off if nothing is plugged in."
-        + (hasVol ? (on && !volKnown ? " The headphone volume hasn't been set from here yet, which can leave the headphones silent: press On again, or move the slider. It starts quiet." : " The slider is the Babyface's own headphone volume, the same one its big knob changes when OUT is set to Phones.") : ""),
-      el("div", { class: "acts" },
-        el("button", { class: "btn" + (on ? " on" : ""), onclick: () => turnOn(wide) }, "On"),
-        el("button", { class: "btn", onclick: () => { apply(false, wide); buildSimple(); } }, "Off"),
-        on ? el("button", { class: "btn small", style: "margin-left:8px", onclick: () => turnOn(!wide) },
-          wide ? "Now: Mic 1 left ear, Mic 2 right ear — change to both ears" : "Now: both mics in both ears — change to one per ear") : null),
-      on && hasVol ? el("div", { class: "lvl" }, "Quieter", hs, "Louder", el("output", {}, volKnown ? vol + " dB" : "not set")) : null);
-  }
-
-  /* listen through the computer */
-  { const o = S && S.output, on = !!(F && F.l);
-    card("Listen through the computer or Bluetooth headphones", [on ? "On" : "Off", on],
-      "Plays the microphones through whatever the computer is using for sound" + (o ? ` (right now: ${o.name})` : "")
-        + ", so Bluetooth headphones work. The sound arrives late: about a quarter of a second over Bluetooth, and nothing on the computer can shorten that. Hearing your own voice or playing that late is disorienting and makes it hard to speak or keep time, so don't use this to hear yourself perform. It is good for hearing something else: another person, an instrument across the room, or where to put the mics. Headphones only: through loudspeakers the mics will pick themselves up and howl."
-        + (o && o.babyface ? " The computer's sound is going to the Babyface itself at the moment, so “Listen through the Babyface headphone socket” above does the same job without the delay." : ""),
-      el("div", { class: "acts" }, el("button", { class: "btn" + (on ? " on" : ""), onclick: () => setListen(true) }, "On"),
-        el("button", { class: "btn", onclick: () => setListen(false) }, "Off")));
-  }
-
-  /* very loud sources */
-  const d1 = C["Mic-AN1 PAD"], d2 = C["Mic-AN2 PAD"];
-  if (d1 && d2) {
-    const dk = d1.known && d2.known, on = dk && d1.values[0] && d2.values[0];
-    const setD = v => { setCtl(d1.name, [v]); setCtl(d2.name, [v]); d1.known = d2.known = true; buildSimple(); };
-    card("Very loud sound?", dk ? [on ? "Reduced" : "Normal", !!on] : null,
-      "For drums, guitar amps or brass right next to the mic. If it still distorts with the recording level all the way down, switch this on and set the level again. It's the “pad”: it turns the microphones down by 11 dB before they reach the Babyface's amplifier.",
-      el("div", { class: "acts" }, el("button", { class: "btn" + (on ? " on" : ""), onclick: () => setD(true) }, "Reduce for loud sources"),
-        el("button", { class: "btn", onclick: () => setD(false) }, "Normal")));
-  }
+const SPAN = 12, FLOOR = -65, GMAX = 65, PADDB = 11;   // seconds across the picture; 1 dB is the same height for sound and for level
+const COL = ["#e9b44c", "#5fb4ff"];
+const flow = [];                      // {t, d:[mic1, mic2] in dB as measured, g:[…] what the Babyface was adding at the time, or null}
+let changedAt = -1e9;                 // sound measured just after a change may still be from before it, so it is not credited to either
+/* known: set from here and sent since the Babyface was plugged in.  remembered: set from here once. */
+const sure = c => c.known && c.sent !== false;
+const pair = (a, b) => { const x = C[a], y = C[b]; if (!x || !y) return null; const known = sure(x) && sure(y);
+  return { a: x, b: y, known, remembered: x.known && y.known, same: known && x.values[0] === y.values[0], v: [x.values[0], y.values[0]] }; };
+const gains = () => pair("Mic-AN1 Gain", "Mic-AN2 Gain"), powers = () => pair("Mic-AN1 48V", "Mic-AN2 48V"), pads = () => pair("Mic-AN1 PAD", "Mic-AN2 PAD");
+function setPair(p, v) { for (const c of [p.a, p.b]) { setCtl(c.name, [v]); c.known = c.sent = true; } }
+const startLevel = () => { const g = gains(); return g.remembered ? Math.min(...g.v) : 30; };
+function setBothGains(v) { v = Math.max(0, Math.min(GMAX, Math.round(v))); changedAt = performance.now(); setPair(gains(), v); placeGrip(); return v; }
+/** what the Babyface adds to each mic now, or null while that is not known */
+function added() {
+  const g = gains(), d = pads(); if (!g || !g.known) return null;
+  return g.v.map((x, i) => x - (d && d.known && d.v[i] ? PADDB : 0));
 }
+/** a moment already heard, as it would have been at the present level */
+const nowLevel = (h, i, g) => h.g && g ? h.d[i] - h.g[i] + g[i] : h.d[i];
+const unknown = () => { const g = gains(); return g && !g.known; };
+
+function tip(e, text) {
+  const t = $("#tip"); if (!text) { t.style.display = "none"; return; }
+  const r = e.getBoundingClientRect(); t.textContent = text; t.style.display = "block";
+  const w = t.offsetWidth, h = t.offsetHeight;
+  t.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2)) + "px";
+  t.style.top = (r.top > h + 14 ? r.top - h - 8 : r.bottom + 8) + "px";
+}
+addEventListener("pointerover", e => { const t = e.target.closest && e.target.closest("[data-tip]"); tip(t, t && t.dataset.tip); });
+addEventListener("focusin", e => { const t = e.target.closest("[data-tip]"); if (t && t.matches(":focus-visible")) tip(t, t.dataset.tip); });
+addEventListener("focusout", () => tip());
+
+/** a button that only acts after being held for 0.7 s (pointer, or the Enter key) */
+function holdable(b, act) {
+  let t = 0;
+  const stop = () => { clearTimeout(t); t = 0; b.classList.remove("holding"); };
+  const start = () => { if (t) return; b.classList.add("holding"); tip(b, b.dataset.tip); t = setTimeout(() => { stop(); tip(); act(); }, 700); };
+  b.addEventListener("pointerdown", e => { if (e.button === 0) start(); });
+  for (const ev of ["pointerup", "pointerleave", "pointercancel", "blur"]) b.addEventListener(ev, stop);
+  b.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); start(); } });
+  b.addEventListener("keyup", e => { if (e.key === "Enter") stop(); });
+  b.addEventListener("contextmenu", e => e.preventDefault());
+}
+/** the one kind of switch used here: the lit side is how it is; neither lit, dashed, means nobody knows */
+function drawSwitch(w, now, sides) {
+  const sig = now + "|" + sides.map(s => [s.label, s.svg, s.hold, s.tip].join()).join("|");
+  if (w.dataset.sig === sig) return; w.dataset.sig = sig;
+  w.classList.toggle("unk", now === -1);
+  const had = [...w.children].indexOf(document.activeElement);
+  w.replaceChildren(...sides.map((s, k) => {
+    const b = el("button", { class: now === k ? "on" : "", "aria-pressed": String(now === k), "aria-label": s.name || s.label, "data-tip": s.tip });
+    if (s.svg) b.innerHTML = s.svg; if (s.label) b.append(el("span", {}, s.label));
+    if (s.hold && now !== k) holdable(b, s.act); else b.onclick = () => { b.blur(); if (now !== k) s.act(); };
+    return b;
+  }));
+  if (had >= 0) w.children[had].focus();
+}
+const waveSvg = h => `<svg viewBox="0 0 44 18" aria-hidden="true"><path d="M2 9 ${[8, 14, 20, 26, 32, 38].map((x, i) => `Q${x - 3} ${9 + (i % 2 ? h : -h)} ${x} 9`).join(" ")}" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>`;
+/* which ear hears which mic, in the mics' own colours */
+const cupSvg = (x, l, r) => `<rect x="${x}" y="3" width="7" height="18" rx="3" fill="${l}"/><rect x="${x + 7}" y="3" width="7" height="18" rx="3" fill="${r}"/>`;
+const splitSvg = `<svg viewBox="0 0 44 24" aria-hidden="true">${cupSvg(2, COL[0], COL[0])}${cupSvg(28, COL[1], COL[1])}</svg>`;
+const bothSvg = `<svg viewBox="0 0 44 24" aria-hidden="true">${cupSvg(2, COL[0], COL[1])}${cupSvg(28, COL[0], COL[1])}</svg>`;
+[0, 1].forEach(i => $("#mic" + i).innerHTML = `<path class="wave" d="M20 24q-8 12 0 24"/><path class="wave" d="M12 19q-11 17 0 34"/><path class="wave" d="M4 14q-14 22 0 44"/>
+  <text x="66" y="17">Mic ${i + 1}</text><rect class="head" x="28" y="22" width="42" height="28" rx="13"/><rect class="glow" x="28" y="22" width="42" height="28" rx="13"/>
+  <path d="M39 24v24M49 23v26M59 23v26" stroke="#0c0d10" stroke-opacity=".5" stroke-width="2"/><path class="body" d="M70 25h40l10 4v14l-10 4H70z"/><path class="bolt" d="M97 27l-9 11h6l-3 8 10-12h-6l3-7z"/><path class="cable" d="M120 36H196"/>`);
+const cansSvg = `<svg class="cans" viewBox="0 0 96 84" aria-hidden="true"><path class="band" d="M16 50V44a32 32 0 0 1 64 0v6"/>
+  ${[6, 72].map(x => `<rect class="cup" x="${x}" y="44" width="9" height="32" rx="4"/><rect class="cup" x="${x + 9}" y="44" width="9" height="32" rx="4"/>`).join("")}</svg>`;
+$("#ear0").innerHTML = cansSvg + `<div><h3>Plugged into the Babyface <small>instant</small></h3><canvas class="lag"></canvas><div class="line"><div class="sw"></div><div class="sw split"></div><input type="range" min="-50" max="0" step="1" aria-label="Headphone volume" data-tip="Headphone volume"></div></div>`;
+$("#ear1").innerHTML = cansSvg + `<div><h3></h3><canvas class="lag"></canvas><div class="line"><div class="sw"></div></div></div>`;
+
+/* ---- hearing the mics in headphones plugged into the Babyface ---- */
+const PH = { ll: "Mic-AN1-PH3 Playback Volume", lr: "Mic-AN1-PH4 Playback Volume", rl: "Mic-AN2-PH3 Playback Volume", rr: "Mic-AN2-PH4 Playback Volume" };
+function phones() {
+  const n = Object.values(PH); if (!n.every(k => C[k])) return null;
+  const v = k => C[PH[k]].values[0], hL = C["Main-Out PH3"], hR = C["Main-Out PH4"], hasVol = !!(hL && hR);
+  return { known: n.every(k => sure(C[k])), on: Math.max(v("ll"), v("lr"), v("rl"), v("rr")) > 1, wide: !(v("lr") > 1 || v("rl") > 1),
+    hL, hR, hasVol, volKnown: hasVol && !!UI.outs[1], vol: hasVol && UI.outs[1] ? Math.min(0, UI.outs[1].lvl) : -24 };
+}
+/* The route alone is not enough: the Babyface's own headphone volume has to be up as well, and the panel
+   cannot read it (changing a mic gain can also upset it until it is sent again).  So this switch owns that
+   volume too, starts it quiet, and sends both in a way that always reaches the device. */
+function setPhoneVol(vol) {
+  const p = phones(); if (!p.hasVol) return;
+  const o = UI.outs[1] = { dim: false, ...(UI.outs[1] || {}), lvl: vol, mute: false }; saveUi();
+  const x = db2v(Math.max(-60, vol - (o.dim ? 20 : 0)), p.hL);
+  for (const c of [p.hL, p.hR]) { setCtl(c.name, [x]); c.known = c.sent = true; }
+}
+async function setPhones(on, wide) {
+  const p = phones(), x = on ? db2v(0, C[PH.ll]) : 0, y = on && !wide ? x : 0;
+  setCtl(PH.ll, [x]); setCtl(PH.rr, [x]); setCtl(PH.lr, [y]); setCtl(PH.rl, [y]);
+  Object.values(PH).forEach(n => C[n].known = C[n].sent = true); delete UI.mutes["i0>1"]; delete UI.mutes["i1>1"]; saveUi();
+  if (on) setPhoneVol(p.vol);
+  syncDesk(); await flushNow(true);
+}
+$("#ear0 input").oninput = e => { setPhoneVol(+e.target.value); syncDesk(); };
+
+/* ---- microphone power ---- */
+async function setPower(v) {
+  const p = powers();
+  if (!v && !p.known) {                 // the driver believes it is off already and would send nothing
+    if (!confirm("No orange light at the bottom of the Babyface's first two meters? Then power is already off: press Cancel.\n\nOtherwise, to be sure it ends up off, it has to go on for a moment first. OK?")) return;
+    setPair(p, true); await flushNow(); await sleep(400);
+  }
+  setPair(powers(), v); syncDesk(); await flushNow();
+}
+
+async function setPad(v) {
+  const p = pads(); changedAt = performance.now();
+  if (!v && !p.known) { setPair(p, true); await flushNow(); }      // as with power: "off" alone would not be sent
+  setPair(pads(), v); syncDesk(); await flushNow();
+}
+
+/** make every control show how things are */
 let lastL = null;
-async function setListen(on) {
-  if (on) {
-    const o = S && S.output, where = o ? `“${o.name}”` : "the computer's sound output";
-    if (!confirm(`Play the microphones through ${where}?\n\nOnly do this with headphones or earbuds. Through loudspeakers the microphones will pick themselves up and howl.`)) return;
+function syncDesk() {
+  if (!simple()) return;
+  const g = gains(), p = powers(), d = pads(), ph = phones();
+  $("#desk").classList.toggle("off", !(S && S.device));
+  $("#powerpick").style.display = p ? "" : "none"; $("#loudpick").style.display = d ? "" : "none";
+  $("#grip").style.display = $("#fit").style.display = g ? "" : "none";
+  if (p) {
+    drawSwitch($("#power"), !p.known ? -1 : p.same ? (p.v[0] ? 0 : 1) : -1, [
+      { label: "On", hold: true, act: () => setPower(true), tip: "Hold. For studio mics; never ribbon mics" },
+      { label: "Off", act: () => setPower(false), tip: p.known ? "Stage mics don't need it" : "Not sure? Orange light on the Babyface means on" }]);
+    [0, 1].forEach(i => $("#mic" + i).classList.toggle("power", !!(p.known && p.v[i])));
   }
-  await api("/api/listen", { on });
+  if (d) drawSwitch($("#loud"), !d.known ? -1 : d.same ? (d.v[0] ? 1 : 0) : -1, [
+    { label: "Normal", svg: waveSvg(5), act: () => setPad(false) },
+    { label: "Very loud", svg: waveSvg(17), act: () => setPad(true), tip: "Drums, amps or brass close up" }]);
+  placeGrip(); $("#fit").classList.toggle("primary", !!g && !g.known);
+
+  const e0 = $("#ear0"); e0.style.display = ph ? "" : "none";
+  if (ph) {
+    const on = ph.known && ph.on, [sw, sp] = e0.querySelectorAll(".sw"), vol = e0.querySelector("input");
+    e0.classList.toggle("on", on);
+    drawSwitch(sw, ph.known ? (ph.on ? 0 : 1) : -1, [{ label: "On", act: () => setPhones(true, ph.known && ph.on ? ph.wide : true) }, { label: "Off", act: () => setPhones(false, true) }]);
+    drawSwitch(sp, ph.wide ? 0 : 1, [{ svg: splitSvg, name: "One mic in each ear", tip: "One mic in each ear", act: () => setPhones(true, true) }, { svg: bothSvg, name: "Both mics in both ears", tip: "Both mics in both ears", act: () => setPhones(true, false) }]);
+    sp.style.display = on ? "" : "none"; vol.style.display = on && ph.hasVol ? "" : "none";
+    if (document.activeElement !== vol || !dragging) vol.value = ph.vol;
+    cups(e0, on, ph.wide);
+  }
+  const o = S && S.output, on = !!(F && F.l), e1 = $("#ear1"), where = o ? o.name : "This computer";
+  e1.classList.toggle("on", on);
+  e1.querySelector("h3").replaceChildren(where + " ", el("small", {}, o && o.bluetooth ? "about ¼ s late" : "a little late")); e1.querySelector("h3").title = where;
+  drawSwitch(e1.querySelector(".sw"), on ? 0 : 1, [{ label: "On", hold: true, act: () => setListen(true), tip: "Hold. Headphones only: loudspeakers will howl" }, { label: "Off", act: () => setListen(false) }]);
+  cups(e1, on, true);
 }
-let autoRun = 0;
+function cups(e, on, wide) {
+  e.querySelectorAll(".cup").forEach((c, i) => c.style.fill = !on ? "" : COL[wide ? i >> 1 : i & 1]);
+}
+const setListen = on => api("/api/listen", { on });
+
+/* ---- the level: take hold of the sound and lift it ---- */
+function placeGrip() {
+  const g = gains(), b = $("#grip"); if (!g) return;
+  const v = startLevel(), h = $("#flow").clientHeight || 320;
+  b.style.top = Math.max(34, Math.min(h - 34, h * (1 - v / GMAX))) + "px";
+  b.classList.toggle("unk", !g.known); const equal = g.v[0] === g.v[1]; b.textContent = !g.remembered ? "?" : equal ? g.v[0] : g.v.join("|");
+  b.style.fontSize = g.remembered && !equal ? "14px" : "";
+  b.setAttribute("aria-valuenow", v); b.setAttribute("aria-valuetext", g.known ? g.v.join(" and ") : "not sent");
+}
+{
+  let from = null;
+  const down = e => {
+    const g = gains(); if (e.button || !g || (e.currentTarget.id === "flow" && F && F.r)) return;      // a stray drag must not spoil a take
+    from = { pic: e.currentTarget.id === "flow", y: e.clientY, v: startLevel(), moved: false, unsure: !g.known }; dragging = true; e.preventDefault(); if (e.currentTarget.id === "grip") e.currentTarget.focus({ preventScroll: true });
+  };
+  const move = e => {
+    if (!from) return; if (!e.buttons || (from.pic && F && F.r)) return up();      // let go of somewhere unseen, or a take has begun
+    const dy = from.y - e.clientY; if (!from.moved && Math.abs(dy) < 3) return;
+    from.moved = true; stopFit(); dragging = true; setBothGains(from.v + dy / $("#flow").clientHeight * GMAX);
+  };
+  const up = () => { if (from && from.moved) { syncDesk(); if (from.unsure) { setBothGains(gains().v[0]); flushNow(true); } } from = null; };
+  for (const q of ["#flow", "#grip"]) $(q).addEventListener("pointerdown", down);
+  addEventListener("pointermove", move); for (const ev of ["pointerup", "pointercancel", "blur"]) addEventListener(ev, up);
+  $("#grip").addEventListener("keydown", e => {
+    const by = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 5, PageDown: -5 }[e.key], g = gains(); if (!by || !g) return;
+    e.preventDefault(); stopFit(); setBothGains(startLevel() + by); syncDesk();
+  });
+}
+
+/* ---- "Set it for me": listen for 8 seconds, then put the loudest moment where it belongs ---- */
+let fitRun = 0, fitting = false, verdict = null;
+const cue = (text, n = "") => { $("#cue b").textContent = text || ""; $("#cue i").textContent = n; $("#cue").classList.toggle("show", !!text); };
+function stopFit() { if (!fitting) return; fitRun++; fitting = false; cue(); $("#fit").textContent = "Set it for me"; }
 async function autoLevel() {
-  if (!F || F.s !== "running") return toast("The microphones aren't being listened to right now. Check the Babyface is connected and live meters are on.");
-  const run = ++autoRun, box = $("#auto"), g1 = C["Mic-AN1 Gain"], g2 = C["Mic-AN2 Gain"];
-  const say = (h, t, c = "") => { $("#autohead").textContent = h; $("#autotext").textContent = t; $("#autocount").textContent = c; };
-  const am = $("#autometers"); am.replaceChildren(); const saved = meters.big; meters.big = [];
-  for (const c of [0, 1]) { const val = el("div", { class: "val" }, ""); am.append(el("div", { class: "lbl" }, "Mic " + (c + 1)), meter("big", c, false, val).root, val); }
-  const mine = meters.big; meters.big = saved.concat(mine);
-  const done = () => { meters.big = meters.big.filter(m => !mine.includes(m)); box.classList.remove("show"); buildSimple(); if (!simple()) buildStrips(); };
-  $("#autocancel").textContent = "Cancel"; $("#autocancel").onclick = () => { autoRun++; done(); };
-  box.classList.add("show");
+  if (fitting) return stopFit();
+  if (!F || F.s !== "running") return toast("Can't hear the mics right now.");
+  const run = ++fitRun, mine = () => run === fitRun, g = gains();
+  fitting = true; verdict = null; $("#fit").textContent = "Cancel";
   // Start from a known, equal setting so that what is measured means something.
-  let cur = g1.known && g2.known ? Math.min(g1.values[0], g2.values[0]) : 30;
-  if (!(g1.known && g2.known && g1.values[0] === g2.values[0])) { say("Getting ready…", "Putting both mics at the same starting level."); setBothGains(cur); await flushNow(); await sleep(700); }
-  let attempt = 0, result = null;
-  while (run === autoRun && attempt < 3 && !result) {
-    attempt++;
+  let cur = startLevel(), result = null;
+  if (!g.same) { cue("Getting ready…"); setBothGains(cur); await flushNow(true); await sleep(700); }
+  for (let attempt = 1; mine() && attempt <= 3 && !result; attempt++) {
     let pk = [-120, -120];
-    for (let t = 8; t > 0 && run === autoRun; t -= 0.1) {
-      say(attempt === 1 ? "Make your loudest sound now" : "Once more, just as loud",
-        "Sing, play or speak the loudest part of what you're going to record. Keep going until the count reaches zero.", String(Math.ceil(t)));
+    for (let t = 8; t > 0 && mine(); t -= 0.1) {
+      cue(attempt === 1 ? "Make your loudest sound" : "Again, just as loud", String(Math.ceil(t)));
       await sleep(100);
       if (F && F.p.length > 1) pk = [Math.max(pk[0], db(F.p[0])), Math.max(pk[1], db(F.p[1]))];
     }
-    if (run !== autoRun) return;
+    if (!mine()) return;
+    if (!F || F.s !== "running") { result = ["bad", "Lost the mics. Level not set"]; break; }
     const top = Math.max(...pk);
-    if (top < -62 && cur >= 50) { result = ["I couldn't hear anything", "The level hasn't been changed. Check the mics are plugged in, and that microphone power is on if they need it."]; break; }
+    if (top < -62 && cur >= 50) { result = ["warn", "Heard nothing. Mics plugged in, and powered?"]; break; }
     if (top < -62) { cur = setBothGains(cur + 20); await flushNow(); await sleep(700); continue; }       // far too quiet to judge: turn up and listen again
     const clipped = top >= -0.3, want = cur + (clipped ? -15 : -12 - top), next = setBothGains(want);
     await flushNow();
     if (clipped && next > 0) { cur = next; await sleep(700); continue; }                              // it was distorting, so the true loudness is unknown: turn down and listen again
-    const gap = pk[1] - pk[0];
-    result = [want < 0 ? "Still very loud" : "All set", (want < 0
-      ? "The level is as low as it goes and your loudest sound is still strong. Switch on “Reduce for loud sources” and run this again."
-      : `Both mics are now at the same level (${next}). Your loudest sound will sit comfortably below the point where it distorts.`)
-      + (Math.abs(gap) > 8 ? ` Mic ${gap > 0 ? 2 : 1} heard it noticeably louder than the other; with both set the same, that's down to where the mics are placed.` : "")];
+    result = want < 0 || clipped ? ["warn", "Lowest level, still strong. Choose “Very loud”, then try again"]
+      : Math.abs(pk[1] - pk[0]) > 8 ? ["good", `Set. Mic ${pk[1] > pk[0] ? 2 : 1} is nearer the sound`] : ["good", "Set. Room to spare above your loudest"];
   }
-  if (run !== autoRun) return;
-  if (!result) result = ["Nearly there", "The level has been adjusted, but the sound kept changing too much to finish. Run it again and keep the loudness steady."];
-  say(result[0], result[1]); $("#autocancel").textContent = "Done"; $("#autocancel").onclick = done;
+  if (!mine()) return;
+  stopFit(); verdict = [...(result || ["warn", "Nearly. Try again, keeping steady"]), performance.now() + 7000]; syncDesk();
 }
+
+/* ---- one line that says how it is, with the button that puts it right ---- */
+function sayNow() {
+  const now = performance.now(), g = gains(), p = powers(), a = added();
+  const set = (cls, text, act, fn) => { const w = $("#say"), b = $("#sayact"); if (w.className !== cls) w.className = cls;
+    if ($("#saytext").textContent !== text) $("#saytext").textContent = text;
+    b.style.display = act ? "" : "none"; if (act && b.textContent !== act) b.textContent = act; b.onclick = fn ? () => { b.blur(); fn(); } : null; };
+  $("#power").classList.remove("nudge");
+  if (!F) return set("bad", "The panel has stopped. Start babyface.py again");
+  if (F.s === "disconnected") return set("", "Plug in the Babyface");
+  if (F.s === "standby") return set("", "Not listening", "Listen", () => api("/api/config", { monitor: true }));
+  if (F.s !== "running" || F.p.length < 2) return set("warn", "Can't hear the mics right now");
+  if (fitting) return set("", "Listening…");
+  if (verdict && now < verdict[2]) return set(verdict[0], verdict[1]);
+  if (F.r && F.r.clips) return set("bad", "This take has crackled");
+  const hist = flow.filter(h => now - h.t < 5000 && !h.u); if (!hist.length) return;
+  const m = [0, 1].map(i => Math.max(...hist.map(h => nowLevel(h, i, a)))), top = Math.max(...m);
+  const both = hist.filter(h => Math.max(nowLevel(h, 0, a), nowLevel(h, 1, a)) > -55);
+  const gap = both.length > 10 ? both.reduce((s, h) => s + nowLevel(h, 1, a) - nowLevel(h, 0, a), 0) / both.length : 0;
+  const heard = Math.max(...hist.map(h => Math.max(h.d[0], h.d[1])));
+  if (top >= -0.1) return set("bad", g && g.known && Math.min(...g.v) === 0 ? "Too loud. Choose “Very loud”" : "Too loud: it will crackle", g && g.known && Math.max(...g.v) > 0 ? "Turn down" : "", () => { setBothGains(Math.max(...gains().v) - Math.max(6, top + 12)); syncDesk(); });
+  if (Object.values(C).some(c => c.known && c.sent === false)) return set("warn", "Replugged. Your settings haven't been sent", "Send my settings", sendAll);
+  if (heard < -60) { if (p && !(p.known && p.v[0] && p.v[1])) $("#power").classList.add("nudge");
+    return set("", p && !(p.known && p.v[0] && p.v[1]) ? "Silence. Does the mic need power?" : "Silence. Is the mic plugged in?"); }
+  if (g && g.known && !g.same) return set("warn", "The mics are set differently", "Match", () => { setBothGains(Math.min(...gains().v)); syncDesk(); });
+  if (Math.abs(gap) > 10) return set("warn", `Mic ${gap > 0 ? 1 : 2} is much quieter`);
+  if (F.c != null && corrS < -0.3) return set("warn", "The mics partly cancel each other. Try moving one");
+  if (top > -5) return set("warn", "Nearly too loud");
+  if (unknown()) return set("", "Level not known yet");
+  if (top < -35) return set("good", "Working, but quiet");
+  return set("good", "Good level");
+}
+
+/* ---- the moving pictures ---- */
+function fitCanvas(c) {
+  const r = Math.min(2, devicePixelRatio || 1), w = c.clientWidth, h = c.clientHeight; if (!w || !h) return null;
+  if (c.width !== Math.round(w * r) || c.height !== Math.round(h * r)) { c.width = Math.round(w * r); c.height = Math.round(h * r); }
+  const x = c.getContext("2d"); x.setTransform(r, 0, 0, r, 0, 0); x.clearRect(0, 0, w, h); return [x, w, h];
+}
+function hear() {                       // called for every report from the Babyface (20 a second)
+  if (F.s !== "running" || F.p.length < 2) { flow.length = 0; return; }
+  const now = performance.now(), u = now - changedAt < 400;
+  if (!u) while (flow.length && flow[flow.length - 1].u) flow.pop();
+  flow.push({ t: now, d: [db(F.p[0]), db(F.p[1])], g: u ? null : added(), u });
+  while (flow.length && now - flow[0].t > (SPAN + 1) * 1000) flow.shift();
+}
+function drawFlow(now) {
+  const q = fitCanvas($("#flow")); if (!q) return; const [x, w, h] = q, a = added(), Y = d => h * Math.min(1, Math.max(0, d / FLOOR));
+  x.fillStyle = "rgba(229,72,77,.20)"; x.fillRect(0, 0, w, Y(-3));
+  x.fillStyle = "rgba(76,195,138,.11)"; x.fillRect(0, Y(-5), w, Y(-24) - Y(-5));
+  if (F && F.r) { const L = Math.min(w, F.r.t / SPAN * w); x.fillStyle = "rgba(229,72,77,.13)"; x.fillRect(0, 0, L, h); if (L < w) { x.fillStyle = "#e5484d"; x.fillRect(L - 2, 0, 2, h); } }
+  for (const i of [0, 1]) {
+    const pts = flow.map(z => [(now - z.t) / 1000 / SPAN * w, Y(nowLevel(z, i, a))]); if (pts.length < 2) continue;
+    pts.push([0, pts[pts.length - 1][1]]);
+    x.beginPath(); pts.forEach((p, k) => k ? x.lineTo(...p) : x.moveTo(...p));
+    x.strokeStyle = COL[i]; x.lineWidth = 2; x.lineJoin = "round"; x.stroke();
+    x.lineTo(0, h); x.lineTo(pts[0][0], h); x.closePath(); x.globalAlpha = .2; x.fillStyle = COL[i]; x.fill(); x.globalAlpha = 1;
+  }
+  x.fillStyle = "#ff5a5f";
+  for (const z of flow) if (!z.u && Math.max(nowLevel(z, 0, a), nowLevel(z, 1, a)) >= -0.1) x.fillRect((now - z.t) / 1000 / SPAN * w - 2, 0, 5, Y(-3));
+  x.font = "600 12px system-ui, sans-serif"; x.textAlign = "right";
+  for (const [t, d, c] of [["crackles", -1.6, "#ff9a9d"], ["good", -8, "#7fd9ae"], ["faint", -60, "#8d93a0"]]) { x.lineWidth = 4; x.strokeStyle = "rgba(12,13,16,.8)"; x.strokeText(t, w - 10, Y(d) + 4); x.fillStyle = c; x.fillText(t, w - 10, Y(d) + 4); }
+}
+/** how loud it was `ago` seconds ago, 0 to 1 */
+function loudAt(i, ago, now) {
+  const t = now - ago * 1000, a = added(); let best = null;
+  for (let k = flow.length - 1; k >= 0; k--) if (flow[k].t <= t) { best = flow[k]; break; }
+  return best ? Math.max(0, Math.min(1, (nowLevel(best, i, a) + 50) / 50)) : 0;
+}
+function drawEar(e, late, now) {        // above: what the mics hear. Below: what reaches the ears, and when
+  const q = fitCanvas(e.querySelector(".lag")), on = e.classList.contains("on"); if (!q) return; const [x, w, h] = q, span = 2.5;
+  const v = Array.from({ length: 61 }, (_, k) => Math.max(loudAt(0, k / 60 * span, now), loudAt(1, k / 60 * span, now))), most = Math.max(.15, ...v), least = Math.min(...v) * .8;
+  const tall = ago => { const k = ago / span * 60, i = Math.floor(k); return ago < 0 ? 0 : Math.max(0, ((v[i] + ((v[i + 1] ?? v[i]) - v[i]) * (k - i)) - least) / (most - least)) * (h / 2 - 2) + 1; };
+  for (const [y0, dir, lag, col] of [[h / 2 - 1, -1, 0, "#767d8c"], [h / 2 + 1, 1, late, on ? "#e8e5de" : "#4d5462"]]) {
+    x.beginPath(); x.moveTo(0, y0);
+    for (let k = 0; k <= 60; k++) { const ago = k / 60 * span; x.lineTo(k / 60 * w, y0 + dir * tall(ago - lag)); }
+    x.lineTo(w, y0); x.closePath(); x.fillStyle = col; x.fill();
+  }
+  e.querySelectorAll(".cup").forEach((c, i) => { const v = on ? .45 + .55 * loudAt(e.id === "ear0" && !phones()?.wide ? i & 1 : i >> 1, late, now) : 1; c.style.opacity = v; });
+}
+function drawDesk(now) {
+  drawFlow(now);
+  for (const i of [0, 1]) { const v = loudAt(i, 0, now), m = $("#mic" + i); m.querySelector(".glow").style.opacity = v * .9;
+    m.querySelectorAll(".wave").forEach((q, k) => q.style.opacity = Math.max(0, Math.min(1, v * 3.2 - k * .9))); }
+  drawEar($("#ear0"), 0, now); drawEar($("#ear1"), S && S.output && !S.output.bluetooth ? 0.08 : 0.25, now);
+}
+function deskFast() {                   // with every report
+  const live = !!F.r; if (live) stopFit(); $("#fit").style.visibility = live ? "hidden" : ""; $("#desk").classList.toggle("live", live);
+  $("#bigrec").disabled = F.s === "disconnected"; $("#bigrec").setAttribute("aria-label", live ? "Stop and keep" : "Record");
+  $("#bigrec").dataset.tip = live ? "Stop and keep (Enter)" : "Record (Space)";
+  $("#tapeidle").style.display = live ? "none" : ""; $("#tapelive").style.display = live ? "" : "none";
+  $("#desktime").textContent = fmtTime(live ? F.r.t : 0);
+  if (F.l !== lastL) { lastL = F.l; syncDesk(); }
+  sayNow();
+}
+$("#fit").onclick = e => { e.currentTarget.blur(); autoLevel(); };
+$("#bigrec").onclick = e => { e.currentTarget.blur(); rec(F && F.r ? "stop" : "start"); };
+$("#d-again").onclick = e => { e.currentTarget.blur(); rec("retake"); };
+$("#d-drop").onclick = e => { e.currentTarget.blur(); rec("discard"); };
+addEventListener("resize", placeGrip);
 function setMode(m) {
-  MODE = m; localStorage.setItem("bf-mode", m);
+  stopFit(); tip(); MODE = m; localStorage.setItem("bf-mode", m);
   document.body.className = m;
   for (const b of $("#mode").children) b.classList.toggle("on", b.dataset.m === m);
-  bigSig = ""; if (S) { loadState(); if (m === "advanced") { buildStrips(); buildMix(); buildMatrix(); buildOut(); buildClock(); } else buildSimple(); }
+  bigSig = ""; if (S) { loadState(); if (m === "advanced") { buildStrips(); buildMix(); buildMatrix(); buildOut(); buildClock(); } else syncDesk(); renderSync(); }
 }
 let lastFrame = performance.now();
 function frame(now) {
@@ -611,20 +819,21 @@ function frame(now) {
       m.valEl.classList.toggle("clip", m.clip);
     }
   }
+  if (simple()) drawDesk(now);
+  if (!$("#player").paused) drawLast();
   requestAnimationFrame(frame);
 }
-requestAnimationFrame(frame);
 
 /* ---------- live events ---------- */
 function connect() {
   const es = new EventSource("/api/events");
   es.onmessage = ev => {
     F = JSON.parse(ev.data);
-    feedMeters(F.p);
+    feedMeters(F.p); hear();
     renderFast();
     if (F.rev !== rev) { rev = F.rev; loadState(); }
   };
-  es.onerror = () => { F = null; $("#devdot").className = "dot bad"; $("#devname").textContent = "Server not running"; };
+  es.onerror = () => { F = null; $("#devdot").className = "dot bad"; $("#devname").textContent = "Server not running"; flow.length = 0; sayNow(); };
 }
 function renderFast() {
   const r = F.r, live = !!r;
@@ -650,12 +859,9 @@ function renderFast() {
     else { corrS += (F.c - corrS) * 0.25; cb.firstChild.style.display = ""; cb.firstChild.style.left = (50 + 50 * corrS) + "%";
       cb.classList.toggle("bad", corrS < -0.1); $("#corrval").textContent = (corrS >= 0 ? "+" : "−") + Math.abs(corrS).toFixed(2); }
   }
-  health();
-  if (F.l !== lastL) {
-    lastL = F.l; const lb = $("#listenadv"); lb.textContent = F.l ? "On" : "Off"; lb.classList.toggle("on", !!F.l);
-    if (!$("#auto").classList.contains("show")) buildSimple();
-  }
-  $("#xruns").textContent = F.x; $("#xr").style.color = F.x ? "var(--rec)" : "";
+  { const lb = $("#listenadv"); lb.textContent = F.l ? "On" : "Off"; lb.classList.toggle("on", !!F.l); }
+  if (simple()) deskFast();
+  $("#xruns").textContent = F.x; $("#xr").style.color = F.x ? "var(--rec)" : ""; $("#xr").style.display = F.x || !simple() ? "" : "none";
   const bn = $("#banner");
   bn.textContent = F.e || ""; bn.classList.toggle("show", !!F.e);
   $("#rate").disabled = live;
@@ -674,8 +880,11 @@ async function loadState() {
   const rs = $("#rate"); rs.replaceChildren();
   const rates = Object.keys(s.rates).length ? Object.keys(s.rates) : [String(s.config.rate)];
   for (const r of rates) rs.append(el("option", { value: r, selected: +r === (s.rate || s.config.rate) }, (r / 1000) + " kHz"));
-  $("#disk").textContent = s.disk ? fmtSize(s.disk.free) + " free" : "";
+  const left = s.disk ? s.disk.free / ((s.rate || s.config.rate) * (s.config.channels.length || 2) * 3) / 3600 : 0;
+  $("#disk").textContent = !s.disk ? "" : !simple() ? fmtSize(s.disk.free) + " free" : left >= 1 ? `Room for ${Math.floor(left)} h` : `Room for ${Math.floor(left * 60)} min`;
+  syncDesk();
   if (document.activeElement !== $("#outdir")) $("#outdir").value = s.outdir;
+  if (document.activeElement !== $("#outdir2")) $("#outdir2").value = s.outdir;
   if (document.activeElement !== $("#prefix")) $("#prefix").value = s.config.prefix;
   $("#listennote").textContent = "Plays the recorded inputs on " + (s.output ? s.output.name : "the computer's sound output") + ", with a delay. Headphones only.";
   $("#preroll").value = String(s.config.preroll || 0);
@@ -694,7 +903,7 @@ async function loadState() {
   const sig = s.config.channels.join() + "|" + names.join() + MODE;
   if (sig !== bigSig) { bigSig = sig; buildBigMeters(names); }
   if (names.join() !== stripSig || firstDev) { stripSig = names.join(); await loadControls(true); }
-  renderTakes(); renderPresets();
+  renderLast(); renderPresets();
   if (F) renderFast();
 }
 function buildBigMeters(names) {
@@ -713,47 +922,39 @@ function buildBigMeters(names) {
     el("div", { class: "val adv", id: "corrval", style: "cursor:default" }, ""));
 }
 
-/* ---------- takes ---------- */
-function renderTakes() {
-  const w = $("#takes"); w.replaceChildren();
-  $("#takecount").textContent = S.takes.length ? `${S.takes.length} in ${S.outdir}` : "";
-  if (!S.takes.length) w.append(el("div", { class: "note" }, "No takes yet. Press Space to start recording."));
-  const cur = $("#player").dataset.name;
-  for (const t of S.takes) {
-    const meta = el("div", { class: "meta" });
-    const bits = [t.dur != null ? fmtTime(t.dur) : "?", fmtSize(t.size),
-      t.rate ? `${t.rate / 1000} kHz` : null, (t.channels || []).join("+") || (t.nch ? t.nch + " ch" : null)].filter(Boolean);
-    meta.append(bits.join(" · "));
-    if (t.peak != null) meta.append(" · ", el("span", { class: t.clips ? "clipped" : "" },
-      t.clips ? `CLIPPED (peak ${fmtDb(db(t.peak))})` : `peak ${fmtDb(db(t.peak))} dBFS`));
-    const row = el("div", { class: "take" + (cur === t.name && !$("#player").paused ? " playing" : "") },
-      el("button", { class: "btn play", title: "Play through this computer's default output", onclick: () => play(t.name) },
-        cur === t.name && !$("#player").paused ? "❚❚" : "▶"),
-      el("div", {}, el("div", { class: "name", title: t.name }, t.name), meta),
-      el("div", { class: "note" }, new Date(t.mtime * 1000).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })),
-      el("div", { class: "acts" },
-        el("button", { class: "btn small", onclick: () => renameTake(t.name) }, "Rename"),
-        el("button", { class: "btn small", title: "Move to the discarded folder", onclick: () => api("/api/takes/delete", { name: t.name }) }, "Discard")));
-    w.append(row);
+/* ---------- the recording just made ----------
+   Only that one, to hear how it came out.  Older recordings are simply files in the folder. */
+let lastShape = [], lastKey = "";
+function drawLast() {
+  const c = $("#last .shape"), q = c && fitCanvas(c); if (!q) return;
+  const [x, w, h] = q, p = $("#player"), n = lastShape.length, here = p.src && p.duration ? p.currentTime / p.duration : -1;
+  lastShape.forEach((v, i) => { const u = Math.max(1, Math.sqrt(v) * (h - 4)); x.fillStyle = v >= 0.999 ? "#e5484d" : i / n < here ? "#e9b44c" : "#596172";
+    x.fillRect(i / n * w, (h - u) / 2, Math.max(1, w / n - 1), u); });
+  if (here >= 0) { x.fillStyle = "#fff"; x.fillRect(here * w - 1, 0, 2, h); }
+}
+function renderLast() {
+  const t = S.last, w = $("#last"), p = $("#player"), key = t ? t.name : "";
+  w.style.display = t ? "" : "none"; $("#after").classList.toggle("simp", !t);
+  if (key !== lastKey) {
+    lastKey = key; lastShape = []; p.pause(); p.removeAttribute("src");
+    if (t) fetch("/api/shape/" + encodeURIComponent(t.name)).then(r => r.ok ? r.json() : null).then(r => { if (r && lastKey === key) { lastShape = r.shape; drawLast(); } }).catch(() => {});
   }
-  $("#discnote").textContent = S.discarded
-    ? `${S.discarded} discarded take${S.discarded > 1 ? "s" : ""} kept in ${S.outdir}/discarded — nothing is deleted; empty that folder yourself when you're sure.`
-    : "Retaken and discarded takes are moved to a “discarded” folder rather than deleted.";
+  if (!t) return w.replaceChildren();
+  const on = !p.paused, c = el("canvas", { class: "shape", title: "Play from here" });
+  c.onclick = e => play(e.offsetX / c.clientWidth);
+  w.replaceChildren(el("button", { class: "btn play", "aria-label": on ? "Pause" : "Play", onclick: () => play() }, on ? "❚❚" : "▶"),
+    el("span", { class: "note" + (t.clips ? " bad" : ""), title: t.name }, fmtTime(t.dur) + (t.clips ? " · crackled" : "")), c,
+    el("button", { class: "btn small", title: "Moved to the “discarded” folder, never deleted", onclick: () => api("/api/last/discard", {}) }, "Discard"));
+  drawLast();
 }
-function play(name) {
-  const p = $("#player");
-  if (p.dataset.name === name && !p.paused) { p.pause(); return; }
-  if (p.dataset.name !== name) { p.src = "/takes/" + encodeURIComponent(name); p.dataset.name = name; }
-  p.classList.add("show"); p.play();
+function play(at) {
+  const p = $("#player"); if (at === undefined && !p.paused) return p.pause();
+  const go = () => { if (at !== undefined && p.duration) p.currentTime = at * p.duration; };
+  if (!p.src) { p.src = "/takes/" + encodeURIComponent(S.last.name); p.addEventListener("loadedmetadata", go, { once: true }); } else go();
+  p.play().catch(() => {});
 }
-for (const ev of ["play", "pause", "ended"]) $("#player").addEventListener(ev, () => S && renderTakes());
-async function renameTake(name) {
-  const n = prompt("New name for this take:", name.replace(/\.wav$/i, ""));
-  if (n && n !== name) {
-    const p = $("#player"); if (p.dataset.name === name) { p.pause(); p.removeAttribute("src"); p.dataset.name = ""; p.classList.remove("show"); }
-    await api("/api/takes/rename", { name, new: n });
-  }
-}
+for (const ev of ["play", "pause", "ended", "seeked"]) $("#player").addEventListener(ev, () => S && renderLast());
+$("#player").addEventListener("error", () => { if ($("#player").src) loadState(); });      // moved or deleted meanwhile
 
 /* ---------- device controls ---------- */
 const pending = new Map();
@@ -778,21 +979,22 @@ async function loadControls(force) {
   UI = Object.assign({ mutes: {}, outs: {} }, r.ui);
   SYNC = { pending: r.pending, remembered: r.remembered, stuck: r.stuck || 0 };
   buildStrips(); buildMix(); buildMatrix(); buildOut(); buildClock(); renderSync();
-  if (!$("#auto").classList.contains("show")) buildSimple();
+  syncDesk();
 }
 setInterval(() => { if (S && S.device && !document.hidden) loadControls(false); }, 5000);
 
+async function sendAll() {
+  if (!confirm("Send your remembered settings to the Babyface? This includes mic power, levels and output volumes.")) return;
+  const r = await api("/api/sync", {}); if (r) { toast(`Sent ${r.count} settings`, true); loadControls(true); }
+}
 function renderSync() {
-  const w = $("#sync"), show = !!(S && S.device && (SYNC.pending > 0 || SYNC.stuck > 0));
+  const w = $("#sync"), show = !!(S && S.device && ((SYNC.pending > 0 && !simple()) || SYNC.stuck > 0));      // the Simple view says it in its own line
   w.classList.toggle("show", show); if (!show) return;
-  if (SYNC.stuck > 0) return w.replaceChildren(el("span", { style: "flex:1;min-width:260px" },
-    el("b", {}, "Unplug the Babyface's USB cable and plug it back in. "),
-    `${SYNC.stuck} of its internal routes (such as microphone to headphones) are jammed by a bug in the Linux driver: changes to them are not reaching the device, even though they look as if they do. Replugging clears it, and the panel now avoids setting it off. Afterwards, turn the recording level and headphone volume down before pressing “Send my settings”, because this time they really will arrive.`));
+  if (SYNC.stuck > 0) return w.replaceChildren(el("span", { style: "flex:1;min-width:260px", title: `A bug in the Linux driver has jammed ${SYNC.stuck} internal routes. Replugging clears it.` },
+    el("b", {}, "Unplug the Babyface and plug it back in. "), "Then turn the level and headphone volume down before sending your settings."));
   w.replaceChildren(
-    el("span", { style: "flex:1;min-width:260px" }, `${SYNC.pending} of the settings you made here have not been sent to the Babyface since it was connected, so the device may not match what the panel shows.`),
-    el("button", { class: "btn", onclick: async () => {
-      if (!confirm("Send all remembered settings to the Babyface now?\n\nThis includes phantom power, gains, the monitor mix and output levels, as shown in the panel.")) return;
-      const r = await api("/api/sync", {}); if (r) { toast(`Sent ${r.count} settings`, true); loadControls(true); } } }, "Send my settings"));
+    el("span", { style: "flex:1;min-width:260px" }, `The Babyface may not match this screen: ${SYNC.pending} setting${SYNC.pending > 1 ? "s" : ""} not sent since it was connected.`),
+    el("button", { class: "btn", onclick: sendAll }, "Send my settings"));
 }
 function toggleBtn(name, label, opts = {}) {
   const c = C[name]; if (!c) return null;
@@ -1023,10 +1225,10 @@ $("#b-retake").onclick = e => { rec("retake"); e.currentTarget.blur(); };
 $("#b-stop").onclick = e => { rec("stop"); e.currentTarget.blur(); };
 $("#b-discard").onclick = e => { rec("discard"); e.currentTarget.blur(); };
 $("#rate").onchange = e => api("/api/config", { rate: +e.target.value });
-$("#outdir").onchange = async e => { if (!await api("/api/config", { outdir: e.target.value })) e.target.value = S.outdir; };
+for (const q of ["#outdir", "#outdir2"]) $(q).onchange = async e => { if (!await api("/api/config", { outdir: e.target.value })) e.target.value = S.outdir; };
 $("#prefix").onchange = e => api("/api/config", { prefix: e.target.value });
 $("#monitor").onclick = () => api("/api/config", { monitor: !S.config.monitor });
-$("#listenadv").onclick = e => { e.currentTarget.blur(); setListen(!(F && F.l)); };
+$("#listenadv").onclick = e => { e.currentTarget.blur(); if (F && F.l) setListen(false); else if (confirm("Headphones only: through loudspeakers the mics will howl. Go ahead?")) setListen(true); };
 $("#psave").onclick = async () => {
   const name = $("#pname").value.trim(); if (!name) return toast("Give the setup a name first.");
   if (S.presets.includes(name) && !confirm(`Replace the existing setup “${name}”?`)) return;
@@ -1044,10 +1246,10 @@ addEventListener("keydown", e => {
 addEventListener("keyup", e => { if (e.code === "Space" && e.target.tagName === "BUTTON") e.preventDefault(); });
 addEventListener("beforeunload", e => { if (F && F.r) { e.preventDefault(); e.returnValue = ""; } });
 $("#mode").onclick = e => { if (e.target.dataset.m) setMode(e.target.dataset.m); };
-$("#toadv").onclick = e => { e.preventDefault(); setMode("advanced"); };
 document.body.className = MODE;
 for (const b of $("#mode").children) b.classList.toggle("on", b.dataset.m === MODE);
 loadState().then(connect);
+requestAnimationFrame(frame);
 </script>
 </body>
 </html>
